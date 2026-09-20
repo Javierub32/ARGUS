@@ -158,6 +158,9 @@ class ChunkRepositoryTest {
                 0,
                 content,
                 "java",
+                "symbol",
+                "method_declaration",
+                false,
                 "file-sha",
                 new float[]{0.1f, 0.2f, 0.3f}
         );

@@ -6,11 +6,9 @@ import es.javierub.argus.debug.JsonWriter;
 import es.javierub.argus.dto.CodeChunk;
 import es.javierub.argus.dto.IndexReport;
 import es.javierub.argus.entity.IndexedFileEntity;
+import es.javierub.argus.indexing.ChunkerRouter;
 import es.javierub.argus.indexing.FileScanner;
 import es.javierub.argus.indexing.Hasher;
-import es.javierub.argus.indexing.WholeFileChunker;
-import es.javierub.argus.mapper.CodeChunkMapper;
-import es.javierub.argus.mapper.IndexedFileMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -46,12 +44,10 @@ class ProjectIndexServiceTest {
 
     private FileScanner fileScanner;
     private IndexedFileRepository indexedFileRepository;
-    private WholeFileChunker wholeFileChunker;
     private ChunkRepository chunkRepository;
     private IndexedFileService indexedFileService;
-    private IndexedFileMapper indexedFileMapper;
     private CodeChunkService codeChunkService;
-    private CodeChunkMapper codeChunkMapper;
+    private ChunkerRouter chunkerRouter;
     private JsonWriter jsonWriter;
     private ProjectIndexService service;
     private Path root;
@@ -61,22 +57,18 @@ class ProjectIndexServiceTest {
         root = temporaryDirectory.toAbsolutePath().normalize();
         fileScanner = mock(FileScanner.class);
         indexedFileRepository = mock(IndexedFileRepository.class);
-        wholeFileChunker = mock(WholeFileChunker.class);
         chunkRepository = mock(ChunkRepository.class);
         indexedFileService = mock(IndexedFileService.class);
-        indexedFileMapper = mock(IndexedFileMapper.class);
         codeChunkService = mock(CodeChunkService.class);
-        codeChunkMapper = mock(CodeChunkMapper.class);
+        chunkerRouter = mock(ChunkerRouter.class);
         jsonWriter = mock(JsonWriter.class);
         service = new ProjectIndexService(
                 fileScanner,
                 indexedFileRepository,
-                wholeFileChunker,
                 chunkRepository,
                 indexedFileService,
-                indexedFileMapper,
                 codeChunkService,
-                codeChunkMapper,
+                chunkerRouter,
                 jsonWriter
         );
     }
@@ -93,7 +85,7 @@ class ProjectIndexServiceTest {
                 .thenReturn(Optional.empty());
         when(indexedFileRepository.findDeletedFiles(projectId, List.of(current.getFileId())))
                 .thenReturn(List.of());
-        when(wholeFileChunker.chunk(any(IndexedFileEntity.class), eq("class Main {}\n")))
+        when(chunkerRouter.chunk(any(IndexedFileEntity.class), eq("class Main {}\n")))
                 .thenReturn(chunks);
 
         IndexReport report = service.index(root.toString());
@@ -138,7 +130,7 @@ class ProjectIndexServiceTest {
         assertEquals(1, report.getUnchangedFiles());
         assertEquals(0, report.getProcessedFiles());
         assertEquals(0, report.getProcessedChunks());
-        verifyNoInteractions(wholeFileChunker, chunkRepository, codeChunkService);
+        verifyNoInteractions(chunkerRouter, chunkRepository, codeChunkService);
     }
 
     @Test
@@ -155,7 +147,7 @@ class ProjectIndexServiceTest {
                 .thenReturn(Optional.of(previous));
         when(indexedFileRepository.findDeletedFiles(projectId, List.of(current.getFileId())))
                 .thenReturn(List.of());
-        when(wholeFileChunker.chunk(any(IndexedFileEntity.class), anyString())).thenReturn(chunks);
+        when(chunkerRouter.chunk(any(IndexedFileEntity.class), anyString())).thenReturn(chunks);
 
         IndexReport report = service.index(root.toString());
 
@@ -165,7 +157,7 @@ class ProjectIndexServiceTest {
         assertEquals(0, report.getUnchangedFiles());
         assertEquals(1, report.getProcessedFiles());
         assertEquals(1, report.getProcessedChunks());
-        verify(wholeFileChunker).chunk(any(IndexedFileEntity.class), eq("class Main {}\n"));
+        verify(chunkerRouter).chunk(any(IndexedFileEntity.class), eq("class Main {}\n"));
         verify(chunkRepository).addOrReplaceFileChunks(
                 eq(projectId),
                 eq(current.getFileId()),
@@ -207,7 +199,7 @@ class ProjectIndexServiceTest {
         assertEquals(0, report.getProcessedChunks());
         verify(chunkRepository).deleteFileChunks(projectId, "deleted-file");
         verify(codeChunkService).deleteFile(projectId, "deleted-file");
-        verifyNoInteractions(wholeFileChunker);
+        verifyNoInteractions(chunkerRouter);
     }
 
     @Test
@@ -263,7 +255,7 @@ class ProjectIndexServiceTest {
             storedFiles.addAll(files);
             return null;
         }).when(indexedFileService).replaceProject(eq(projectId), anyList());
-        when(wholeFileChunker.chunk(any(IndexedFileEntity.class), anyString()))
+        when(chunkerRouter.chunk(any(IndexedFileEntity.class), anyString()))
                 .thenAnswer(invocation -> {
                     IndexedFileEntity file = invocation.getArgument(0);
                     return List.of(chunk(file.getRelativePath()));
@@ -306,7 +298,7 @@ class ProjectIndexServiceTest {
 
         ArgumentCaptor<IndexedFileEntity> indexedFiles =
                 ArgumentCaptor.forClass(IndexedFileEntity.class);
-        verify(wholeFileChunker, org.mockito.Mockito.times(4))
+        verify(chunkerRouter, org.mockito.Mockito.times(4))
                 .chunk(indexedFiles.capture(), anyString());
         assertEquals(
                 List.of("Modified.java", "Deleted.java", "Modified.java", "New.java"),
@@ -387,6 +379,9 @@ class ProjectIndexServiceTest {
                 0,
                 "content",
                 "unknown",
+                "symbol",
+                "wholeFile",
+                false,
                 "sha",
                 new float[]{0.1f}
         );
