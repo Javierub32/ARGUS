@@ -82,9 +82,11 @@ public class ProjectIndexService {
 
         List<Path> paths = fileScanner.scan(root);
 
-        List<IndexedFileEntity> reIndexFiles = new ArrayList<>();
-        List<IndexedFileEntity> currentFiles = new ArrayList<>();
+        List<IndexedFileEntity> filesToIndex = new ArrayList<>();
+        List<IndexedFileEntity> oldFiles = new ArrayList<>();
+        List<String> currentFilesIds = new ArrayList<>();
         List<IndexedFileEntity> deletedFiles;
+
 
         for (Path path: paths) {
             IndexedFileEntity file = indexedFileService.createIndexedFile(root, projectId, path);
@@ -95,21 +97,21 @@ public class ProjectIndexService {
             // If the file does not exist, it is new and must be indexed.
             if (prevFile.isEmpty()) {
                 newFiles++;
-                reIndexFiles.add(file);
-                currentFiles.add(file);
+                filesToIndex.add(file);
+                currentFilesIds.add(file.getFileId());
 
             // If the file exists but its hash has changed, index it again.
             } else if (prevFile.isPresent() && !prevFile.get().getSha256().equals(file.getSha256())){
                 editedFiles++;
-                reIndexFiles.add(file);
-                currentFiles.add(file);
+                filesToIndex.add(file);
+                currentFilesIds.add(file.getFileId());
             // If the file hasn't change, we don't index it again.
             } else {
-                currentFiles.add(prevFile.get());
+                oldFiles.add(prevFile.get());
+                currentFilesIds.add(prevFile.get().getFileId());
             }
         }
 
-        List<String> currentFilesIds = currentFiles.stream().map(file -> file.getFileId()).toList();
         if (currentFilesIds.isEmpty()) {
             deletedFiles = indexedFileRepository.findAllByProjectId(projectId);
         } else {
@@ -117,7 +119,7 @@ public class ProjectIndexService {
         }
 
         List<CodeChunk> chunks = new ArrayList<>();
-        for (IndexedFileEntity file: reIndexFiles) {
+        for (IndexedFileEntity file: filesToIndex) {
             List<CodeChunk> fileChunks;
             String fileContent = Files.readString(Path.of(file.getAbsolutePath()), StandardCharsets.UTF_8);
             long initChunking = System.nanoTime();
@@ -143,14 +145,17 @@ public class ProjectIndexService {
         }
 
         long indexTime = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - initIndexing);
-        long embeddingTime = reIndexFiles.stream()
+        long embeddingTime = filesToIndex.stream()
                 .map(file -> file.getIndexationMs())
                 .reduce(0L, (acc, time) ->  acc + time);
 
-        int processedChunks = reIndexFiles.stream()
+        int processedChunks = filesToIndex.stream()
                 .map(file -> file.getChunkCount())
                 .reduce(0, (acc, chunksSize) -> acc + chunksSize);
 
+
+        List<IndexedFileEntity> currentFiles = new ArrayList<>(filesToIndex);
+        currentFiles.addAll(oldFiles);
 
         // To debug: Delete before project submit
         jsonWriter.write(projectId, "indexed-files", currentFiles);
@@ -163,7 +168,7 @@ public class ProjectIndexService {
                 newFiles,
                 editedFiles,
                 deletedFiles.size(),
-                currentFiles.size() - newFiles - editedFiles,
+                currentFilesIds.size() - newFiles - editedFiles,
                 newFiles + editedFiles,
                 processedChunks,
                 indexTime,

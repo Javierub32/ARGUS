@@ -30,25 +30,4 @@ public interface IndexedFileRepository extends JpaRepository<IndexedFileEntity, 
 
     void deleteAllByProjectId(String projectId);
 
-    /*
-    public void replaceProject(String projectId, Collection<IndexedFile> files) {
-        lock.writeLock().lock();
-
-        try {
-            List<IndexedFile> newFiles = new ArrayList<>(files);
-
-            newFiles.forEach(file -> {
-                if (!projectId.equals(file.getProjectId())) {
-                    throw new IllegalArgumentException("El proyecto del archivo no coincide");
-                }
-            });
-
-            newFiles.sort(Comparator.comparing(file -> file.getRelativePath()));
-
-            // writeJson(metadataFile(projectId), newFiles);
-        } finally {
-            lock.writeLock().unlock();
-        }
-    }
-    */
 }
