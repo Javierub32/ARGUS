@@ -50,6 +50,7 @@ public class ProjectIndexRestController {
                     "La ruta no existe o no es un directorio: " + root
             );
         }
+        System.out.println("Petición recibida");
 
         return projectIndexService.index(request.getProjectRoot());
     }

@@ -25,6 +25,9 @@ public class CodeChunkMapper extends  MapperDTO<CodeChunk, CodeChunkEntity> {
         entity.setContent(dto.getContent());
         entity.setLanguage(dto.getLanguage());
         entity.setFileSha256(dto.getFileSha256());
+        entity.setAstNodeType(dto.getAstNodeType());
+        entity.setSymbolName(dto.getSymbolName());
+        entity.setSyntaxError(dto.isSyntaxError());
         entity.setEmbedding(dto.getEmbedding() == null
                 ? null
                 : Arrays.toString(dto.getEmbedding()));
@@ -48,6 +51,9 @@ public class CodeChunkMapper extends  MapperDTO<CodeChunk, CodeChunkEntity> {
         dto.setContent(entity.getContent());
         dto.setLanguage(entity.getLanguage());
         dto.setFileSha256(entity.getFileSha256());
+        dto.setAstNodeType(entity.getAstNodeType());
+        dto.setSymbolName(entity.getSymbolName());
+        dto.setSyntaxError(entity.isSyntaxError());
         dto.setEmbedding(parseEmbedding(entity.getEmbedding()));
 
         return dto;

@@ -23,6 +23,7 @@ import java.util.List;
 public class TreeSitterChunker implements Chunker {
     private final TreeSitterLanguageConfigs treeSitterLanguageConfigs;
     private final TreeSitterNativeLibraryLoader treeSitterNativeLibraryLoader;
+    private final WholeFileChunker wholeFileChunker;
     private final EmbeddingModel embeddingModel;
 
 
@@ -31,7 +32,7 @@ public class TreeSitterChunker implements Chunker {
         TreeSitterLanguageConfig config = treeSitterLanguageConfigs.findByPath(file.getRelativePath()).orElse(null);
 
         if (config == null) {
-            return List.of();
+            return wholeFileChunker.chunk(file, content);
         }
 
         Language language = treeSitterNativeLibraryLoader.load(config);
@@ -39,7 +40,7 @@ public class TreeSitterChunker implements Chunker {
         try (Parser parser = new Parser(language)) {
             try (Tree tree = parser.parse(content, InputEncoding.UTF_8).orElse(null)) {
                 if (tree == null) {
-                    return null;
+                    return wholeFileChunker.chunk(file, content);
                 }
 
                 Node root = tree.getRootNode();
@@ -66,6 +67,9 @@ public class TreeSitterChunker implements Chunker {
             chunk.setRelativePath(file.getRelativePath());
             chunk.setStartLine(draft.startLine());
             chunk.setEndLine(draft.endLine());
+            chunk.setAstNodeType(draft.astNodeType());
+            chunk.setSymbolName(draft.symbolName());
+            chunk.setSyntaxError(draft.syntaxError());
             chunk.setChunkIndex(i);
             chunk.setContent(draft.content());
             chunk.setLanguage(config.languageId());
@@ -99,27 +103,26 @@ public class TreeSitterChunker implements Chunker {
     ) {
         boolean generatesChunk = config.chunkNodeTypes().contains(node.getType());
 
-        // Meter esto dentro de un if(generatesChunk) a futuro
-        String symbolName = extractSymbolName(node);
+        if(generatesChunk) {
+            String symbolName = extractSymbolName(node);
 
-        ChunkDraft draft = new ChunkDraft(
-                node.getType(),
-                symbolName,
-                currentChunkId,
-                node.getStartByte(),
-                node.getEndByte(),
-                startLine(node),
-                endLine(node),
-                sourceSlice(node, contentBytes),
-                node.hasError()
-        );
+            ChunkDraft draft = new ChunkDraft(
+                    node.getType(),
+                    symbolName,
+                    file.getId()+":"+node.getType()+":"+node.getStartByte()+":"+node.getEndByte(),
+                    node.getStartByte(),
+                    node.getEndByte(),
+                    startLine(node),
+                    endLine(node),
+                    sourceSlice(node, contentBytes),
+                    node.hasError()
+            );
 
-        drafts.add(draft);
-
-        for (Node child: node.getNamedChildren()) {
-            int counter = 0;
-            visitNode(file, contentBytes, child, drafts, config, currentChunkId + counter);
-            counter++;
+            drafts.add(draft);
+        }
+        for (int i = 0; i < node.getNamedChildren().size(); i++) {
+            Node child = node.getNamedChildren().get(i);
+            visitNode(file, contentBytes, child, drafts, config, currentChunkId + i);
         }
     }
 

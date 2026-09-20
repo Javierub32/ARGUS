@@ -38,6 +38,13 @@ public class CodeChunk {
 
     /** Language detected from the file extension. */
     private String language;
+
+    private String symbolName;
+
+    private String astNodeType;
+
+    private boolean syntaxError;
+
     /** SHA-256 hash of the file when the chunk was generated. */
     private String fileSha256;
     /** Embedding vector associated with the chunk content. */

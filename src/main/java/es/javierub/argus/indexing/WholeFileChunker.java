@@ -41,6 +41,9 @@ public class WholeFileChunker implements Chunker {
                 0,
                 content,
                 detectLanguage(file.getRelativePath()),
+                "wholeFile",
+                "wholeFile",
+                false,
                 file.getSha256(),
                 embeddingModel.embed(content)
         );

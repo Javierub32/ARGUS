@@ -28,7 +28,8 @@ public class FileScanner {
             "dist",
             ".idea",
             "tmp",
-            "memory"
+            "memory",
+            ".m2"
     );
 
     private static final Set<String> IGNORED_FILES = Set.of(

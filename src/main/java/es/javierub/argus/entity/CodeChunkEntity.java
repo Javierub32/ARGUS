@@ -32,6 +32,9 @@ public class CodeChunkEntity {
 
     private String language;
     private String fileSha256;
+    private String astNodeType;
+    private String symbolName;
+    private boolean syntaxError;
 
     @Lob
     private String embedding;

@@ -10,6 +10,7 @@ import es.javierub.argus.dto.IndexedFile;
 import es.javierub.argus.entity.IndexedFileEntity;
 import es.javierub.argus.indexing.FileScanner;
 import es.javierub.argus.indexing.Hasher;
+import es.javierub.argus.indexing.TreeSitterChunker;
 import es.javierub.argus.indexing.WholeFileChunker;
 import es.javierub.argus.mapper.CodeChunkMapper;
 import es.javierub.argus.mapper.IndexedFileMapper;
@@ -53,6 +54,7 @@ public class ProjectIndexService {
     private final ChunkRepository chunkRepository;
     private final IndexedFileService indexedFileService;
     private final CodeChunkService codeChunkService;
+    private final TreeSitterChunker treeSitterChunker;
 
     private final JsonWriter jsonWriter;
 
@@ -91,6 +93,8 @@ public class ProjectIndexService {
         for (Path path: paths) {
             IndexedFileEntity file = indexedFileService.createIndexedFile(root, projectId, path);
 
+            System.out.println("Indexando:" + file.getRelativePath());
+
             Optional<IndexedFileEntity> prevFile = indexedFileRepository.findByProjectIdAndFileId(projectId, file.getFileId());
             // If the file does not exist, it is new and must be indexed.
             if (prevFile.isEmpty()) {
@@ -122,13 +126,14 @@ public class ProjectIndexService {
             String fileContent = Files.readString(Path.of(file.getAbsolutePath()), StandardCharsets.UTF_8);
             long initChunking = System.nanoTime();
 
-            fileChunks = wholeFileChunker.chunk(file, fileContent);
+            fileChunks = treeSitterChunker.chunk(file, fileContent);
             chunkRepository.addOrReplaceFileChunks(projectId, file.getFileId(), fileChunks);
             long chunkingMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - initChunking);
 
             file.setChunkCount(fileChunks.size());
             file.setIndexationMs(chunkingMs);
             chunks.addAll(fileChunks);
+            System.out.println("Para " + file.getRelativePath() + " se ha usado: " + (fileChunks.size() > 1 ? "treeSitter" : "wholeFile") + ", se han generado: " + fileChunks.size() + "chunks");
 
             // To debug: Delete before project submit
             codeChunkService.replaceFile(projectId, file.getFileId(), fileChunks);
