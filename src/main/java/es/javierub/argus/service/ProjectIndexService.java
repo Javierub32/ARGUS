@@ -8,10 +8,7 @@ import es.javierub.argus.dto.CodeChunk;
 import es.javierub.argus.dto.IndexReport;
 import es.javierub.argus.dto.IndexedFile;
 import es.javierub.argus.entity.IndexedFileEntity;
-import es.javierub.argus.indexing.FileScanner;
-import es.javierub.argus.indexing.Hasher;
-import es.javierub.argus.indexing.TreeSitterChunker;
-import es.javierub.argus.indexing.WholeFileChunker;
+import es.javierub.argus.indexing.*;
 import es.javierub.argus.mapper.CodeChunkMapper;
 import es.javierub.argus.mapper.IndexedFileMapper;
 import lombok.AllArgsConstructor;
@@ -50,11 +47,10 @@ import java.util.concurrent.TimeUnit;
 public class ProjectIndexService {
     private final FileScanner fileScanner;
     private final IndexedFileRepository indexedFileRepository;
-    private final WholeFileChunker wholeFileChunker;
     private final ChunkRepository chunkRepository;
     private final IndexedFileService indexedFileService;
     private final CodeChunkService codeChunkService;
-    private final TreeSitterChunker treeSitterChunker;
+    private final ChunkerRouter chunkerRouter;
 
     private final JsonWriter jsonWriter;
 
@@ -126,7 +122,7 @@ public class ProjectIndexService {
             String fileContent = Files.readString(Path.of(file.getAbsolutePath()), StandardCharsets.UTF_8);
             long initChunking = System.nanoTime();
 
-            fileChunks = treeSitterChunker.chunk(file, fileContent);
+            fileChunks = chunkerRouter.chunk(file, fileContent);
             chunkRepository.addOrReplaceFileChunks(projectId, file.getFileId(), fileChunks);
             long chunkingMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - initChunking);
 

@@ -23,7 +23,6 @@ import java.util.List;
 public class TreeSitterChunker implements Chunker {
     private final TreeSitterLanguageConfigs treeSitterLanguageConfigs;
     private final TreeSitterNativeLibraryLoader treeSitterNativeLibraryLoader;
-    private final WholeFileChunker wholeFileChunker;
     private final EmbeddingModel embeddingModel;
 
 
@@ -32,15 +31,16 @@ public class TreeSitterChunker implements Chunker {
         TreeSitterLanguageConfig config = treeSitterLanguageConfigs.findByPath(file.getRelativePath()).orElse(null);
 
         if (config == null) {
-            return wholeFileChunker.chunk(file, content);
+            return List.of();
         }
 
         Language language = treeSitterNativeLibraryLoader.load(config);
 
         try (Parser parser = new Parser(language)) {
             try (Tree tree = parser.parse(content, InputEncoding.UTF_8).orElse(null)) {
+
                 if (tree == null) {
-                    return wholeFileChunker.chunk(file, content);
+                    return List.of();
                 }
 
                 Node root = tree.getRootNode();
@@ -48,38 +48,9 @@ public class TreeSitterChunker implements Chunker {
                 List<ChunkDraft> drafts = extractChunks(file, content, root, config);
 
                 return toCodeChunk(file, drafts, config);
-
             }
         }
 
-    }
-
-    private List<CodeChunk> toCodeChunk (IndexedFileEntity file, List<ChunkDraft> drafts, TreeSitterLanguageConfig config) {
-        List<CodeChunk> chunks = new ArrayList<>();
-
-        for (int i = 0; i < drafts.size(); i++) {
-            ChunkDraft draft = drafts.get(i);
-            CodeChunk chunk = new CodeChunk();
-
-            chunk.setChunkId(draft.chunkId());
-            chunk.setProjectId(file.getProjectId());
-            chunk.setFileId(file.getFileId());
-            chunk.setRelativePath(file.getRelativePath());
-            chunk.setStartLine(draft.startLine());
-            chunk.setEndLine(draft.endLine());
-            chunk.setAstNodeType(draft.astNodeType());
-            chunk.setSymbolName(draft.symbolName());
-            chunk.setSyntaxError(draft.syntaxError());
-            chunk.setChunkIndex(i);
-            chunk.setContent(draft.content());
-            chunk.setLanguage(config.languageId());
-            chunk.setFileSha256(file.getSha256());
-            chunk.setEmbedding(embeddingModel.embed(draft.content()));
-
-            chunks.add(chunk);
-        }
-
-        return chunks;
     }
 
     private List<ChunkDraft> extractChunks(IndexedFileEntity file, String content, Node root, TreeSitterLanguageConfig config) {
@@ -109,7 +80,7 @@ public class TreeSitterChunker implements Chunker {
             ChunkDraft draft = new ChunkDraft(
                     node.getType(),
                     symbolName,
-                    file.getId()+":"+node.getType()+":"+node.getStartByte()+":"+node.getEndByte(),
+                    file.getFileId()+":"+node.getType()+":"+node.getStartByte()+":"+node.getEndByte(),
                     node.getStartByte(),
                     node.getEndByte(),
                     startLine(node),
@@ -190,4 +161,33 @@ public class TreeSitterChunker implements Chunker {
                 StandardCharsets.UTF_8
         );
     }
+
+    private List<CodeChunk> toCodeChunk (IndexedFileEntity file, List<ChunkDraft> drafts, TreeSitterLanguageConfig config) {
+        List<CodeChunk> chunks = new ArrayList<>();
+
+        for (int i = 0; i < drafts.size(); i++) {
+            ChunkDraft draft = drafts.get(i);
+            CodeChunk chunk = new CodeChunk();
+
+            chunk.setChunkId(draft.chunkId());
+            chunk.setProjectId(file.getProjectId());
+            chunk.setFileId(file.getFileId());
+            chunk.setRelativePath(file.getRelativePath());
+            chunk.setStartLine(draft.startLine());
+            chunk.setEndLine(draft.endLine());
+            chunk.setAstNodeType(draft.astNodeType());
+            chunk.setSymbolName(draft.symbolName());
+            chunk.setSyntaxError(draft.syntaxError());
+            chunk.setChunkIndex(i);
+            chunk.setContent(draft.content());
+            chunk.setLanguage(config.languageId());
+            chunk.setFileSha256(file.getSha256());
+            chunk.setEmbedding(embeddingModel.embed(draft.content()));
+
+            chunks.add(chunk);
+        }
+
+        return chunks;
+    }
+
 }
