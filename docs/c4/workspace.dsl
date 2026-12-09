@@ -1,4 +1,4 @@
-workspace "ARGUS" "Diagrama de contenedores de ARGUS" {
+workspace "ARGUS" "Diagramas de contexto y contenedores de ARGUS" {
     model {
         developer = person "Persona desarrolladora" "Solicita la indexación de un repositorio local."
 
@@ -18,6 +18,9 @@ workspace "ARGUS" "Diagrama de contenedores de ARGUS" {
             }
         }
 
+        developer -> argus "Solicita la indexación de un repositorio local"
+        argus -> ollama "Solicita embeddings de los fragmentos de código"
+
         developer -> backend "Indica la ruta local del repositorio" "POST /api/index · JSON"
         backend -> ollama "Solicita embeddings de los fragmentos" "HTTP / JSON"
         backend -> h2 "Lee y actualiza los metadatos y hashes" "JDBC embebido"
@@ -25,6 +28,12 @@ workspace "ARGUS" "Diagrama de contenedores de ARGUS" {
     }
 
     views {
+        systemContext argus "C1-Contexto" {
+            title "C1 · Contexto de ARGUS"
+            include *
+            autoLayout lr
+        }
+
         container argus "C2-Contenedores" {
             title "C2 · Contenedores de ARGUS"
             include *
