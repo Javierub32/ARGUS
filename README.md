@@ -1,10 +1,9 @@
 # ARGUS
 
-ARGUS es un backend local que indexa repositorios de código para preparar su
-recuperación semántica. Genera embeddings con Ollama, conserva el estado de los
+ARGUS es un backend local que indexa repositorios de código para preparar su recuperación semántica. Genera embeddings con Ollama, conserva el estado de los
 archivos en H2 y guarda los fragmentos y sus vectores en Lucene.
 
-La fase 1 entrega la indexación incremental mediante `POST /api/index`. La
+La versión actual entrega la indexación incremental mediante `POST /api/index`. La
 búsqueda semántica y la generación de respuestas están pendientes. La ampliación
 de la recuperación vectorial con un grafo de código Java se recoge en el
 [ADR 0007](docs/adr/0007-ampliar-la-recuperacion-vectorial-con-el-grafo.md).
@@ -123,7 +122,6 @@ fragmentos anteriores.
   [0005 · Reindexación con SHA-256](docs/adr/0005-reindexar-archivos-mediante-sha-256.md)
   y [0006 · Fragmentación de Java con Tree-sitter](docs/adr/0006-fragmentar-java-con-tree-sitter.md).
 - Propuesto. [0007 · Ampliación de la recuperación vectorial con el grafo Java](docs/adr/0007-ampliar-la-recuperacion-vectorial-con-el-grafo.md).
-- Referencia histórica. [Notas de la fase 1](docs/changes/phase1.md).
 
 ## Pruebas y empaquetado
 
@@ -145,6 +143,4 @@ where.exe cl
 .\mvnw.cmd -Pnative native:compile '-DskipTests'
 ```
 
-El objetivo del comando es generar `target\argus.exe`. Está pendiente
-validar que la compilación nativa de la fase 1 funcione con H2 y que el
-ejecutable pueda indexar Java con las DLL actuales de Tree-sitter.
+El objetivo del comando es generar `target\argus.exe`.
