@@ -4,3 +4,4 @@
 [submodule "native/vendor/tree-sitter-java"]
 	path = native/vendor/tree-sitter-java
 	url = https://github.com/tree-sitter/tree-sitter-java.git
+	ignore = dirty

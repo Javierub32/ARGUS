@@ -1,262 +1,146 @@
 # ARGUS
 
-**AI-assisted Retrieval and Generation for Understanding Source Code**
+ARGUS es un backend local que indexa repositorios de código para preparar su recuperación semántica. Genera embeddings con Ollama, conserva el estado de los
+archivos en H2 y guarda los fragmentos y sus vectores en Lucene.
 
-ARGUS es un backend local para indexar repositorios de código y preparar su
-recuperación semántica. El proyecto se encuentra en
-desarrollo.
+La versión actual entrega la indexación incremental mediante `POST /api/index`. La
+búsqueda semántica y la generación de respuestas están pendientes. La ampliación
+de la recuperación vectorial con un grafo de código Java se recoge en el
+[ADR 0007](docs/adr/0007-ampliar-la-recuperacion-vectorial-con-el-grafo.md).
 
-> **Entorno validado:** Windows x64 para la generación del `.exe` y cualquier sistema operativo con JVM.
+## Inicio rápido
 
-Todas las decisiones técnicas de este proyecto se encuentran en:
-[`docs/changes/phase1.md`](docs/changes/phase1.md).
+Los comandos están pensados para PowerShell en Windows x64. Necesitas JDK 25
+y [Ollama](https://ollama.com/) en ejecución. Maven Wrapper utiliza la
+versión configurada en el repositorio. El repositorio incluye las DLL del
+runtime y de la gramática Java de Tree-sitter para Windows x64.
 
-## Estado actual
+Desde la raíz del repositorio, verifica la versión de Java que usa Maven y
+descarga el modelo de embeddings. Si Ollama está detenido, inícialo con
+`ollama serve` en otra terminal.
 
-La versión actual incluye:
-
-- Endpoint REST `POST /api/index` para indexar un directorio existente.
-- Escaneo recursivo del proyecto.
-- Detección de contenido de texto UTF-8 y filtrado de archivos binarios para no indexar archivos incoherentes.
-- Límite de tamaño configurable de 3 MiB por archivo (cuando se implemente el Tree-Sitter se reevaluará).
-- Exclusión de directorios generados o de dependencias (`.git`, `target`,
-  `node_modules`, `build`, `dist`, `.idea`, `tmp`, ...).
-- Indexación incremental mediante hashes SHA-256: solo se vuelven a procesar
-  los archivos nuevos o modificados y se eliminan del índice los borrados.
-- Generación de un embedding por archivo mediante Ollama. La estrategia actual
-  crea un único chunk con el contenido completo del archivo.
-- Persistencia de los chunks en índices vectoriales Apache Lucene.
-- Persistencia de la metadata de los archivos que actualmente se encuentran indexados en JSON.
-- Generación de un ejecutable nativo de Windows con GraalVM.
-
-La división sintáctica con Tree-sitter, la búsqueda semántica y la generación
-de respuestas RAG todavía están pendientes.
-
-`TreeSitterChunker` es la siguiente implementación que se realizará. La implementación usada actualmente es
-`WholeFileChunker`, que genera un chunk por archivo por simplificidad de la primera fase del proyecto.
-
-## Arquitectura actual
-
-```text
-Cliente HTTP
-    |
-    | POST /api/index
-    v
-ProjectIndexRestController
-    |
-    v
-ProjectIndexService
-    |
-    +--> FileScanner + FileContentDetector
-    |       (archivos de texto válidos)
-    |
-    +--> SHA-256 + comparación con metadata anterior
-    |
-    +--> WholeFileChunker
-    |       |
-    |       +--> Ollama / embeddinggemma:300m
-    |
-    +--> ChunkRepository
-    |       (Apache Lucene)
-    |
-    +--> IndexedFileRepository
-            (metadata JSON por proyecto)
+```powershell
+.\mvnw.cmd -version
+ollama pull embeddinggemma:300m
+.\mvnw.cmd spring-boot:run
 ```
 
-El modelo de chat `qwen2.5-coder:3b` queda configurado para la futura fase de
-consultas. La ruta disponible actualmente es la de indexación y utiliza el
-modelo de embeddings.
+En otra terminal, crea un directorio de prueba con un archivo Java e indexa
+su contenido dos veces con `POST /api/index`. En una petición real,
+`projectRoot` debe apuntar a un directorio accesible desde el backend.
 
-## Tecnologías
+```powershell
+$demo = Join-Path ([System.IO.Path]::GetTempPath()) "argus-demo-$([guid]::NewGuid())"
+New-Item -ItemType Directory -Path $demo | Out-Null
+@'
+public class Demo {
+    public int sumar(int a, int b) {
+        return a + b;
+    }
+}
+'@ | Set-Content -LiteralPath (Join-Path $demo 'Demo.java') -Encoding ascii
 
-- **Java 25**
-- **Spring Boot 4.1.1**
-- **Spring AI 2.0.1**
-- **Spring Web MVC** para la API REST
-- **Spring Boot Validation** para validar las peticiones
-- **Spring Boot Actuator** para monitorización
-- **Ollama** para ejecutar los modelos localmente
-- **Apache Lucene 10.5.1** para almacenar los vectores y la metadata de los
-  chunks
-- **GraalVM Native Build Tools** para generar el ejecutable nativo
-- **Maven Wrapper 3.3.4**, configurado para descargar Maven 3.9.16
-- **Lombok**
+$request = @{
+    Method      = 'Post'
+    Uri         = 'http://localhost:8081/api/index'
+    ContentType = 'application/json'
+    Body        = @{ projectRoot = $demo } | ConvertTo-Json
+}
+Invoke-RestMethod @request
+Invoke-RestMethod @request
+```
+
+La primera petición devuelve `200 OK` con un informe que incluye la ruta
+normalizada, los archivos nuevos, modificados, retirados y sin cambios, y los
+totales procesados. En este ejemplo, `processedFiles` vale `1` y
+`processedChunks` vale `2`, uno por la clase y otro por el método. Si el
+directorio sigue igual, en la segunda petición ambos contadores valen `0` y
+`unchangedFiles` vale `1`.
+
+`durationMs` mide la duración total de la indexación. `durationEmbeddingMs`
+acumula el tiempo dedicado a fragmentar, generar embeddings y escribir en
+Lucene para los archivos procesados.
+
+## Cómo funciona la indexación
+
+1. El escáner recorre el directorio, omite enlaces simbólicos y directorios
+   como `.git`, `target` y `node_modules`, y filtra por tamaño y contenido UTF-8.
+2. ARGUS compara el SHA-256 de cada archivo con el guardado en H2. Procesa los
+   archivos nuevos y modificados, conserva los que siguen iguales y retira del
+   índice los que ya no aparecen en el escaneo.
+3. Tree-sitter extrae declaraciones Java como clases, métodos y constructores
+   con su rango de líneas. Si el analizador no devuelve fragmentos, ARGUS
+   indexa el archivo completo como un único fragmento. Ese es el caso de los
+   archivos sin una gramática configurada.
+4. Ollama genera un embedding por fragmento. Lucene guarda los fragmentos con
+   su texto, ubicación y vector en un índice por proyecto.
+
+## Arquitectura y estructura
+
+![Diagrama C4 de contenedores de ARGUS](docs/c4/C2-Contenedores.svg)
+
+El [diagrama de contexto](docs/c4/C1-Contexto.svg) muestra cómo interactúan
+la persona desarrolladora, ARGUS y Ollama. Los dos diagramas se definen en
+[Structurizr DSL](docs/c4/workspace.dsl).
+
+| Ruta | Contenido |
+| --- | --- |
+| [`src/main/java/es/javierub/argus`](src/main/java/es/javierub/argus) | `controller/rest` expone la API, `service` coordina la indexación, `indexing` contiene el escaneo y la fragmentación, y `dao` gestiona la persistencia. |
+| [`src/test/java`](src/test/java) | Pruebas de la API, la indexación y la persistencia. |
+| [`native/dist/windows-x64`](native/dist/windows-x64) | Bibliotecas de Tree-sitter y de la gramática Java para Windows x64. |
+| [`native/vendor`](native/vendor) | Submódulos con el código fuente del runtime y la gramática. |
+| [`docs/adr`](docs/adr) y [`docs/c4`](docs/c4) | Decisiones de arquitectura y diagramas C4. |
 
 ## Configuración
 
 La configuración principal está en
-[`src/main/resources/application.properties`](src/main/resources/application.properties):
+[`application.properties`](src/main/resources/application.properties).
 
-| Propiedad | Valor actual | Descripción |
-|---|---|---|
-| `spring.application.name` | `ARGUS` | Nombre de la aplicación |
-| `spring.ai.ollama.base-url` | `http://localhost:11434` | URL del servidor Ollama |
-| `spring.ai.ollama.chat.model` | `qwen2.5-coder:3b` | Modelo de chat configurado |
-| `spring.ai.ollama.embedding.model` | `embeddinggemma:300m` | Modelo utilizado para generar embeddings |
-| `spring.http.clients.imperative.factory` | `jdk` | Cliente HTTP JDK para la imagen nativa |
-| `spring.http.clients.reactive.connector` | `jdk` | Conector HTTP JDK para la imagen nativa |
-| `app.indexed-files-root` | `${user.home}/.argus/indexed-files` | Metadata JSON de los archivos indexados |
-| `app.chunks-root` | `${user.home}/.argus/chunks` | Índices Lucene de los chunks |
-| `app.indexing.max-file-size-bytes` | `3145728` | Tamaño máximo por archivo, 3 MiB |
-| `management.endpoints.web.exposure.include` | `health,info` | Endpoints de Actuator expuestos |
+| Propiedad | Valor predeterminado |
+| --- | --- |
+| `server.port` | `8081` |
+| `spring.ai.ollama.base-url` | `http://localhost:11434` |
+| `spring.ai.ollama.embedding.model` | `embeddinggemma:300m` |
+| `spring.ai.ollama.chat.model` | `qwen2.5-coder:3b`, configurado para la futura fase de consultas |
+| `spring.datasource.url` | `jdbc:h2:file:~/.argus/argus;DB_CLOSE_ON_EXIT=FALSE`, que persiste en `~/.argus/argus.mv.db` |
+| `app.chunks-root` | `~/.argus/chunks`, con un subdirectorio por proyecto |
+| `app.indexing.max-file-size-bytes` | `3145728` (3 MiB) |
+| `app.tree-sitter.native-dir` | `native/dist/windows-x64`, resuelto desde el directorio de trabajo |
+| `app.json-root` | `~/.argus/debug`, para las exportaciones de depuración |
 
-Actualmente esta es la configuración recomendada del proyecto. En caso de querer
-cambiar los modelos, modifica las dos propiedades de Ollama y descarga
-los modelos correspondientes en Ollama.
+Si cambias el modelo de embeddings o la estrategia de fragmentación, tienes
+que reconstruir el índice y el estado de indexación del proyecto. Los hashes
+del código siguen siendo los mismos y el escaneo incremental conservaría los
+fragmentos anteriores.
 
+## Decisiones de arquitectura
 
+- Aceptados. [0001 · Ollama local](docs/adr/0001-ejecutar-los-modelos-en-local.md),
+  [0002 · H2 embebido](docs/adr/0002-guardar-el-estado-de-los-archivos-en-h2.md),
+  [0003 · Lucene](docs/adr/0003-usar-lucene-como-indice-vectorial.md),
+  [0004 · Detección por contenido](docs/adr/0004-detectar-los-archivos-indexables.md),
+  [0005 · Reindexación con SHA-256](docs/adr/0005-reindexar-archivos-mediante-sha-256.md)
+  y [0006 · Fragmentación de Java con Tree-sitter](docs/adr/0006-fragmentar-java-con-tree-sitter.md).
+- Propuesto. [0007 · Ampliación de la recuperación vectorial con el grafo Java](docs/adr/0007-ampliar-la-recuperacion-vectorial-con-el-grafo.md).
 
-## Requisitos
-- JDK 25 para ejecutar el proyecto en la JVM.
-- GraalVM 25 o superior con `native-image` para compilar el ejecutable nativo.
-- Ollama ejecutándose en `http://localhost:11434`.
-- El proyecto incluye Maven Wrapper. En Windows puedes ejecutar los comandos
-  con `.\mvnw.cmd` sin instalar Maven globalmente; el wrapper descarga y usa
-  automáticamente la versión de Maven configurada para el proyecto (3.9.16).
-- Windows x64 (solo para compilar el .exe).
-- Visual Studio Build Tools con el compilador MSVC y el Windows SDK. La
-    terminal usada para la compilación nativa debe tener disponible `cl.exe` (solo para compilar el .exe).
+## Pruebas y empaquetado
 
-Descarga los modelos configurados desde PowerShell:
-
-```powershell
-ollama pull qwen2.5-coder:3b
-ollama pull embeddinggemma:300m
-```
-
-## API de indexación
-
-La ruta disponible es:
-
-```text
-POST http://localhost:8080/api/index
-Content-Type: application/json
-```
-
-El cuerpo debe contener la ruta de un directorio existente:
-
-```powershell
-$body = @{ projectRoot = "C:/Users/javie/Desktop/Hackathon" } | ConvertTo-Json
-
-Invoke-RestMethod `
-    -Method Post `
-    -Uri "http://localhost:8080/api/index" `
-    -ContentType "application/json" `
-    -Body $body
-```
-
-La respuesta informa de los archivos nuevos, modificados, eliminados y sin
-cambios, además del número de archivos y chunks procesados y de los tiempos de
-indexación.
-
-### Formato de la respuesta
-
-Si la indexación finaliza correctamente, el endpoint devuelve `200 OK` con un
-cuerpo JSON como el siguiente (valores de ejemplo):
-
-```json
-{
-  "projectRoot": "C:/Users/javie/Desktop/Hackathon",
-  "newFiles": 10,
-  "modifiedFiles": 2,
-  "deletedFiles": 1,
-  "unchangedFiles": 25,
-  "processedFiles": 12,
-  "processedChunks": 12,
-  "durationMs": 15420,
-  "durationEmbeddingMs": 14800
-}
-```
-
-| Campo | Tipo | Descripción                                                                                                               |
-|---|---|---------------------------------------------------------------------------------------------------------------------------|
-| `projectRoot` | `string` | Ruta absoluta y normalizada del directorio indexado.                                                                      |
-| `newFiles` | `integer` | Archivos nuevos respecto a la indexación anterior.                                                                        |
-| `modifiedFiles` | `integer` | Archivos cuyo contenido ha cambiado.                                                                                      |
-| `deletedFiles` | `integer` | Archivos del índice anterior que ya no aparecen en el escaneo actual y se eliminan del índice.                            |
-| `unchangedFiles` | `integer` | Archivos conservados sin volver a procesarlos.                                                                            |
-| `processedFiles` | `integer` | Archivos procesados en esta petición: `newFiles + modifiedFiles`.                                                         |
-| `processedChunks` | `integer` | Chunks generados para los archivos procesados en esta petición (actualmente igual al numero de archivos procesados).      |
-| `durationMs` | `integer` | Duración total de la indexación, en milisegundos.                                                                         |
-| `durationEmbeddingMs` | `integer` | Tiempo acumulado de generación de chunks y embeddings y de su persistencia para los archivos procesados, en milisegundos. |
-
-## Compilación con JVM
-
-Se puede ejecutar desde IntelliJ clickando en ejecutar el proyecto.
-Para compilación a .exe no se ha probado en otro sistema operativo que no sea Windows aún.
-
-## Compilación en Windows
-
-Todos los comandos de esta sección están pensados para PowerShell en Windows.
-Para la compilación nativa, hay que tener instaladas las **herramientas de desarrollo Visual Studio con C++**.
-
-### Preparar GraalVM
-
-Ajusta `JAVA_HOME` a la instalación local de GraalVM. Este es un ejemplo de la
-ruta utilizada durante las pruebas:
-
-```powershell
-$env:JAVA_HOME = "C:\Users\javie\.jdks\graalvm-ce-25.0.2"
-$env:Path = "$env:JAVA_HOME\bin;$env:Path"
-
-java -version
-native-image --version
-where.exe cl
-```
-
-### Ejecutar los tests
+Ejecuta estos comandos desde la raíz con JDK 25.
 
 ```powershell
 .\mvnw.cmd test
+.\mvnw.cmd package '-DskipTests'
+java -jar .\target\argus-0.0.1-SNAPSHOT.jar
 ```
 
-### Generar el JAR para la JVM
+Para compilar el ejecutable de Windows se requiere GraalVM 25 con
+`native-image` y una terminal de Visual Studio con MSVC (`cl.exe`) y el
+Windows SDK disponibles. Configura `JAVA_HOME` para que apunte a GraalVM.
 
 ```powershell
-.\mvnw.cmd clean package -DskipTests
+native-image --version
+where.exe cl
+.\mvnw.cmd -Pnative native:compile '-DskipTests'
 ```
 
-El resultado se genera en:
-
-```text
-target\argus-0.0.1-SNAPSHOT.jar
-```
-
-### Generar el ejecutable nativo `.exe`
-
-```powershell
-.\mvnw.cmd -Pnative clean native:compile -DskipTests
-```
-
-El ejecutable se genera en:
-
-```text
-target\argus.exe
-```
-
-Si aparece un error indicando que no se encuentra `cl.exe`, repite el comando
-desde una de las terminales de Visual Studio y comprueba que
-GraalVM sea el `JAVA_HOME` activo.
-
-## Ejecución en Windows
-
-### Con Maven
-
-```powershell
-.\mvnw.cmd spring-boot:run
-```
-
-### Ejecutando el JAR
-
-```powershell
-java -jar target\argus-0.0.1-SNAPSHOT.jar
-```
-
-### Ejecutando el `.exe` nativo
-
-```powershell
-.\target\argus.exe
-```
-
-Antes de hacer una petición, Ollama debe estar ejecutándose con los modelos
-configurados disponibles.
+El objetivo del comando es generar `target\argus.exe`.
