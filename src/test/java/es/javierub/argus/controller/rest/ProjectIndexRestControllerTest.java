@@ -3,8 +3,11 @@ package es.javierub.argus.controller.rest;
 import es.javierub.argus.dto.IndexReport;
 import es.javierub.argus.dto.IndexRequest;
 import es.javierub.argus.service.ProjectIndexService;
+import es.javierub.argus.service.ProjectSearchService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,12 +24,14 @@ import static org.mockito.Mockito.when;
  */
 class ProjectIndexRestControllerTest {
 
+    private final ProjectIndexService service = mock(ProjectIndexService.class);
+    private final ProjectIndexRestController controller =
+            new ProjectIndexRestController(service, mock(ProjectSearchService.class));
+
     /** Verifies that a valid path is delegated to the indexing service. */
     @Test
     void delegatesIndexingForAnExistingDirectory(@TempDir Path temporaryDirectory)
             throws Exception {
-        ProjectIndexService service = mock(ProjectIndexService.class);
-        ProjectIndexRestController controller = new ProjectIndexRestController(service);
         IndexRequest request = new IndexRequest(temporaryDirectory.toString());
         IndexReport expected = new IndexReport(
                 temporaryDirectory.toString(),
@@ -43,31 +48,28 @@ class ProjectIndexRestControllerTest {
     /** Verifies that a path that does not exist is rejected. */
     @Test
     void rejectsANonExistingDirectory(@TempDir Path temporaryDirectory) {
-        ProjectIndexService service = mock(ProjectIndexService.class);
-        ProjectIndexRestController controller = new ProjectIndexRestController(service);
         String missingPath = temporaryDirectory.resolve("missing").toString();
 
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
                 () -> controller.index(new IndexRequest(missingPath))
         );
 
-        assertEquals("La ruta no existe o no es un directorio: "
-                + Path.of(missingPath).toAbsolutePath().normalize(), exception.getMessage());
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
     }
 
     /** Verifies that a file is rejected when a directory is expected. */
     @Test
     void rejectsAFileInsteadOfADirectory(@TempDir Path temporaryDirectory)
             throws Exception {
-        ProjectIndexService service = mock(ProjectIndexService.class);
-        ProjectIndexRestController controller = new ProjectIndexRestController(service);
         Path file = temporaryDirectory.resolve("not-a-directory.txt");
         Files.writeString(file, "content");
 
-        assertThrows(
-                IllegalArgumentException.class,
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
                 () -> controller.index(new IndexRequest(file.toString()))
         );
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
     }
 }
