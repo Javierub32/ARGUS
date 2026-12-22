@@ -1,15 +1,16 @@
 package es.javierub.argus.dao;
 
 import es.javierub.argus.dto.CodeChunk;
+import es.javierub.argus.dto.SearchHit;
 import org.apache.lucene.document.Document;
 import org.apache.lucene.document.Field;
 import org.apache.lucene.document.KnnFloatVectorField;
 import org.apache.lucene.document.StoredField;
 import org.apache.lucene.document.StringField;
-import org.apache.lucene.index.IndexWriter;
-import org.apache.lucene.index.IndexWriterConfig;
-import org.apache.lucene.index.Term;
-import org.apache.lucene.index.VectorSimilarityFunction;
+import org.apache.lucene.index.*;
+import org.apache.lucene.search.IndexSearcher;
+import org.apache.lucene.search.KnnFloatVectorQuery;
+import org.apache.lucene.search.ScoreDoc;
 import org.apache.lucene.store.Directory;
 import org.apache.lucene.store.NIOFSDirectory;
 
@@ -19,7 +20,10 @@ import org.springframework.stereotype.Repository;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Persists code chunks in Apache Lucene vector indexes.
@@ -40,6 +44,12 @@ public class ChunkRepository {
     public ChunkRepository(@Value("${app.chunks-root}") String rootPath) {
         this.rootPath = Path.of(rootPath).toAbsolutePath().normalize();
     }
+
+    public record SearchResult(
+            List<SearchHit> hits,
+            long openingIndexMs,
+            long topkSearchMs
+    ) {}
 
     /**
      * Replaces all chunks for a file in the project's index.
@@ -91,6 +101,41 @@ public class ChunkRepository {
                 writer.deleteDocuments(new Term("fileId", fileId));
                 writer.commit();
             }
+        }
+    }
+
+    public SearchResult search(String projectId, float[] questionVector, int k) throws IOException {
+        Path path = indexPath(projectId);
+        long initOpenIndex = System.nanoTime();
+
+        try (Directory directory = new NIOFSDirectory(path);
+             DirectoryReader reader = DirectoryReader.open(directory)) {
+            long openIndexMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - initOpenIndex);
+
+            long initTopKSearch = System.nanoTime();
+
+            IndexSearcher searcher = new IndexSearcher(reader);
+            var query = new KnnFloatVectorQuery("embedding", questionVector, k);
+            ScoreDoc[] hits = searcher.search(query, k).scoreDocs;
+            var storedFields = searcher.storedFields();
+            long topKSearchMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - initTopKSearch);
+
+
+            List<SearchHit> results = new ArrayList<>();
+            for (ScoreDoc hit : hits) {
+                Document document = storedFields.document(hit.doc);
+
+                results.add(new SearchHit(
+                        document.get("chunkId"),
+                        hit.score,
+                        document.get("relativePath"),
+                        document.getField("startLine").numericValue().intValue() + 1,
+                        document.getField("endLine").numericValue().intValue(),
+                        document.get("content")
+                ));
+            }
+
+            return new SearchResult(results, openIndexMs, topKSearchMs);
         }
     }
 

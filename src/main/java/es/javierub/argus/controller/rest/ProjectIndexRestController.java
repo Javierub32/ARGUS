@@ -56,7 +56,11 @@ public class ProjectIndexRestController {
 
     @PostMapping("/search")
     public SearchReport search(@Valid @RequestBody SearchRequest request) throws IOException, NoSuchAlgorithmException {
-        this.validateProjectRoot(request.getProjectRoot());
+        String projectRoot = request.getProjectRoot();
+        String question = request.getQuestion();
+        Integer k = request.getK();
+
+        this.validateProjectRoot(projectRoot);
 
         System.out.println("Petición recibida"); // To debug
 
@@ -64,7 +68,11 @@ public class ProjectIndexRestController {
 
         System.out.println("Indexación completa"); // To debug
 
-        return projectSearchService.search(request.getProjectRoot(), request.getQuestion(), request.getK());
+        SearchReport searchReport = projectSearchService.search(projectRoot, question, k, indexReport);
+
+        System.out.println("Búsqueda realizada"); // To debug, delete and return directly the searchReport
+
+        return searchReport;
     }
 
     private void validateProjectRoot(String projectRoot) {
@@ -77,4 +85,5 @@ public class ProjectIndexRestController {
             );
         }
     }
+
 }

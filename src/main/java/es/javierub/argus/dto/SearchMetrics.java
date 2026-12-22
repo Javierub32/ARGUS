@@ -9,4 +9,12 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class SearchMetrics {
     private long embeddingQuestionMs;
+
+    private long openingIndexMs;
+
+    private long topkSearchMs;
+
+    private long searchingTimeMs;
+
+    private long durationMs;
 }
