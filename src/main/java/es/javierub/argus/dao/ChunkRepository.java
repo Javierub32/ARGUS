@@ -23,6 +23,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -34,15 +35,17 @@ import java.util.concurrent.TimeUnit;
  */
 @Repository
 public class ChunkRepository {
-    private final Path rootPath;
+    private static final String EMBEDDING_MODEL_KEY = "embedding.model";
 
-    /**
-     * Creates the repository using the root path configured by Spring.
-     *
-     * @param rootPath root path where indexes will be stored
-     */
-    public ChunkRepository(@Value("${app.chunks-root}") String rootPath) {
+    private final Path rootPath;
+    private final String embeddingModelName;
+
+    public ChunkRepository(
+            @Value("${app.chunks-root}") String rootPath,
+            @Value("${spring.ai.ollama.embedding.model}") String embeddingModelName
+    ) {
         this.rootPath = Path.of(rootPath).toAbsolutePath().normalize();
+        this.embeddingModelName = embeddingModelName;
     }
 
     public record SearchResult(
@@ -76,7 +79,7 @@ public class ChunkRepository {
                     writer.updateDocument(new Term("chunkId", chunk.getChunkId()), toDocument(chunk));
                 }
 
-                writer.commit();
+                commitWithEmbeddingModel(writer);
             }
         }
     }
@@ -137,6 +140,50 @@ public class ChunkRepository {
 
             return new SearchResult(results, openIndexMs, topKSearchMs);
         }
+    }
+
+    public boolean requiresFullReindex(String projectId) throws IOException {
+        Path path = indexPath(projectId);
+        if (Files.notExists(path)) {
+            return false;
+        }
+
+        try (Directory directory = new NIOFSDirectory(path);
+             DirectoryReader reader = DirectoryReader.open(directory)) {
+            String indexedModel = reader.getIndexCommit()
+                    .getUserData()
+                    .get(EMBEDDING_MODEL_KEY);
+
+            return !embeddingModelName.equals(indexedModel);
+        } catch (IndexNotFoundException exception) {
+            return false;
+        }
+    }
+
+    public void replaceProjectChunks(String projectId, Collection<CodeChunk> chunks)
+            throws IOException {
+        Path path = indexPath(projectId);
+        Files.createDirectories(path);
+
+        IndexWriterConfig config = new IndexWriterConfig()
+                .setOpenMode(IndexWriterConfig.OpenMode.CREATE)
+                .setCommitOnClose(false);
+
+        try (Directory directory = new NIOFSDirectory(path);
+             IndexWriter writer = new IndexWriter(directory, config)) {
+            for (CodeChunk chunk : chunks) {
+                writer.addDocument(toDocument(chunk));
+            }
+
+            commitWithEmbeddingModel(writer);
+        }
+    }
+
+    private void commitWithEmbeddingModel(IndexWriter writer) throws IOException {
+        writer.setLiveCommitData(
+                Map.of(EMBEDDING_MODEL_KEY, embeddingModelName).entrySet()
+        );
+        writer.commit();
     }
 
     /**

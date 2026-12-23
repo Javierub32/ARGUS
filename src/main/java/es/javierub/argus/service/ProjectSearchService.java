@@ -70,13 +70,15 @@ public class ProjectSearchService {
         Path root = Path.of(projectRoot).toAbsolutePath().normalize();
         searchReport.setHits(hits);
 
-        SearchHit bestHit = hits.getFirst();
+        if (!hits.isEmpty()) {
+            SearchHit bestHit = hits.getFirst(); // Todo Change when using GraphRag
 
-        searchReport.setChunkId(bestHit.getChunkId());
-        searchReport.setScore(bestHit.getScore());
-        searchReport.setRelativePath(bestHit.getRelativePath());
-        searchReport.setRootPath(root.resolve(bestHit.getRelativePath()).normalize().toString());
-        searchReport.setStartLine(bestHit.getStartLine());
-        searchReport.setEndLine(bestHit.getEndLine());
+            searchReport.setChunkId(bestHit.getChunkId());
+            searchReport.setScore(bestHit.getScore());
+            searchReport.setRelativePath(bestHit.getRelativePath());
+            searchReport.setRootPath(root.resolve(bestHit.getRelativePath()).normalize().toString());
+            searchReport.setStartLine(bestHit.getStartLine());
+            searchReport.setEndLine(bestHit.getEndLine());
+        }
     }
 }

@@ -74,6 +74,7 @@ public class ProjectIndexService {
     public IndexReport index(String projectRoot) throws IOException, NoSuchAlgorithmException {
         Path root = Path.of(projectRoot).toAbsolutePath().normalize();
         String projectId = Hasher.sha256(root.toString().replace('\\', '/'));
+        boolean fullReindex = chunkRepository.requiresFullReindex(projectId);
 
         long initIndexing = System.nanoTime();
 
@@ -105,6 +106,12 @@ public class ProjectIndexService {
                 editedFiles++;
                 filesToIndex.add(file);
                 currentFilesIds.add(file.getFileId());
+
+            // If the embedding model has changed
+            } else if (fullReindex) {
+                filesToIndex.add(file);
+                currentFilesIds.add(file.getFileId());
+
             // If the file hasn't change, we don't index it again.
             } else {
                 oldFiles.add(prevFile.get());
@@ -125,7 +132,11 @@ public class ProjectIndexService {
             long initChunking = System.nanoTime();
 
             fileChunks = chunkerRouter.chunk(file, fileContent);
-            chunkRepository.addOrReplaceFileChunks(projectId, file.getFileId(), fileChunks);
+            if (!fullReindex) {
+                chunkRepository.addOrReplaceFileChunks(
+                        projectId, file.getFileId(), fileChunks
+                );
+            }
             long chunkingMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - initChunking);
 
             file.setChunkCount(fileChunks.size());
@@ -137,10 +148,14 @@ public class ProjectIndexService {
             codeChunkService.replaceFile(projectId, file.getFileId(), fileChunks);
         }
 
-        for (IndexedFileEntity file: deletedFiles) {
-            chunkRepository.deleteFileChunks(projectId, file.getFileId());
+        if (fullReindex) {
+            chunkRepository.replaceProjectChunks(projectId, chunks);
+        }
 
-            // To debug: Delete before project submit
+        for (IndexedFileEntity file : deletedFiles) {
+            if (!fullReindex) {
+                chunkRepository.deleteFileChunks(projectId, file.getFileId());
+            }
             codeChunkService.deleteFile(projectId, file.getFileId());
         }
 
@@ -169,7 +184,7 @@ public class ProjectIndexService {
                 editedFiles,
                 deletedFiles.size(),
                 currentFilesIds.size() - newFiles - editedFiles,
-                newFiles + editedFiles,
+                filesToIndex.size(),
                 processedChunks,
                 indexTime,
                 embeddingTime

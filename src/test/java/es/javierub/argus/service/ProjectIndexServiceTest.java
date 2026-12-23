@@ -24,14 +24,17 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -71,6 +74,43 @@ class ProjectIndexServiceTest {
                 chunkerRouter,
                 jsonWriter
         );
+    }
+
+    @Test
+    void retriesTheFullRebuildWhenEmbeddingGenerationFailsHalfway() throws Exception {
+        String firstContent = "class First {}\n";
+        String secondContent = "class Second {}\n";
+        Path first = createFile("First.java", firstContent);
+        Path second = createFile("Second.java", secondContent);
+        String projectId = projectId();
+        IndexedFileEntity firstFile = indexedFile(projectId, first);
+        IndexedFileEntity secondFile = indexedFile(projectId, second);
+        CodeChunk firstChunk = chunk("first-chunk");
+        CodeChunk secondChunk = chunk("second-chunk");
+        givenCreatedFile(first, projectId, firstFile);
+        givenCreatedFile(second, projectId, secondFile);
+        when(fileScanner.scan(root)).thenReturn(List.of(first, second));
+        when(indexedFileRepository.findByProjectIdAndFileId(projectId, firstFile.getFileId()))
+                .thenReturn(Optional.of(firstFile));
+        when(indexedFileRepository.findByProjectIdAndFileId(projectId, secondFile.getFileId()))
+                .thenReturn(Optional.of(secondFile));
+        when(chunkRepository.requiresFullReindex(projectId)).thenReturn(true);
+        when(chunkerRouter.chunk(firstFile, firstContent)).thenReturn(List.of(firstChunk));
+        IllegalStateException modelFailure = new IllegalStateException("Embedding generation failed");
+        when(chunkerRouter.chunk(secondFile, secondContent))
+                .thenThrow(modelFailure)
+                .thenReturn(List.of(secondChunk));
+
+        assertSame(modelFailure, assertThrows(IllegalStateException.class, () -> service.index(root.toString())));
+        verify(chunkRepository, never()).replaceProjectChunks(eq(projectId), anyList());
+        verify(indexedFileService, never()).replaceProject(eq(projectId), anyList());
+
+        IndexReport retry = service.index(root.toString());
+
+        assertEquals(2, retry.getProcessedFiles());
+        verify(chunkRepository).replaceProjectChunks(projectId, List.of(firstChunk, secondChunk));
+        verify(chunkRepository, never()).addOrReplaceFileChunks(eq(projectId), anyString(), anyList());
+        verify(indexedFileService).replaceProject(projectId, List.of(firstFile, secondFile));
     }
 
     @Test
@@ -130,7 +170,9 @@ class ProjectIndexServiceTest {
         assertEquals(1, report.getUnchangedFiles());
         assertEquals(0, report.getProcessedFiles());
         assertEquals(0, report.getProcessedChunks());
-        verifyNoInteractions(chunkerRouter, chunkRepository, codeChunkService);
+        verify(chunkRepository).requiresFullReindex(projectId);
+        verifyNoMoreInteractions(chunkRepository);
+        verifyNoInteractions(chunkerRouter, codeChunkService);
     }
 
     @Test
