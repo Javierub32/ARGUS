@@ -139,6 +139,10 @@ public class ChunkRepository {
             }
 
             return new SearchResult(results, openIndexMs, topKSearchMs);
+        } catch (IndexNotFoundException exception) {
+            long openingIndexMs =
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - initOpenIndex);
+            return new SearchResult(List.of(), openingIndexMs, 0);
         }
     }
 
