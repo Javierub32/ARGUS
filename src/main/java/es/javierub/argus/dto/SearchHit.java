@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class SearchHit {
+    private String referenceHitId;
     private String chunkId;
     private  float score;
     private  String relativePath;

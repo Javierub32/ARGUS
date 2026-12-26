@@ -1,9 +1,6 @@
 package es.javierub.argus.controller.rest;
 
-import es.javierub.argus.dto.IndexReport;
-import es.javierub.argus.dto.IndexRequest;
-import es.javierub.argus.dto.SearchReport;
-import es.javierub.argus.dto.SearchRequest;
+import es.javierub.argus.dto.*;
 import es.javierub.argus.service.ProjectIndexService;
 import es.javierub.argus.service.ProjectSearchService;
 import jakarta.validation.Valid;
@@ -70,7 +67,32 @@ public class ProjectIndexRestController {
 
         SearchReport searchReport = projectSearchService.search(projectRoot, question, k, indexReport);
 
-        System.out.println("Búsqueda realizada"); // To debug, delete and return directly the searchReport
+        System.out.println("Búsqueda top-k hecha"); // To debug, delete and return directly the searchReport
+
+        return searchReport;
+    }
+
+    @PostMapping("/answer")
+    public SearchReport answer(@Valid @RequestBody SearchRequest request) throws IOException, NoSuchAlgorithmException {
+        String projectRoot = request.getProjectRoot();
+        String question = request.getQuestion();
+        Integer k = request.getK();
+
+        this.validateProjectRoot(projectRoot);
+
+        System.out.println("Petición recibida"); // To debug
+
+        IndexReport indexReport = projectIndexService.index(request.getProjectRoot());
+
+        System.out.println("Indexación completa"); // To debug
+
+        SearchReport searchReport = projectSearchService.search(projectRoot, question, k, indexReport);
+
+        System.out.println("Búsqueda top-k hecha"); // To debug, delete and return directly the searchReport
+
+
+
+        System.out.println("Respuesta del LLM conseguida, devolviendo resultados..."); // To debug, delete and return directly the searchReport
 
         return searchReport;
     }
