@@ -2,13 +2,18 @@ package es.javierub.argus.controller.rest;
 
 import es.javierub.argus.dto.IndexReport;
 import es.javierub.argus.dto.IndexRequest;
+import es.javierub.argus.dto.SearchReport;
+import es.javierub.argus.dto.SearchRequest;
 import es.javierub.argus.service.ProjectIndexService;
+import es.javierub.argus.service.ProjectSearchService;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -26,6 +31,7 @@ import java.security.NoSuchAlgorithmException;
 @RequestMapping("/api")
 public class ProjectIndexRestController {
     private final ProjectIndexService projectIndexService;
+    private final ProjectSearchService projectSearchService;
 
     /**
      * Indexes the project specified in the request.
@@ -41,17 +47,43 @@ public class ProjectIndexRestController {
      */
     @PostMapping("/index")
     public IndexReport index(@Valid @RequestBody IndexRequest request) throws IOException, NoSuchAlgorithmException {
-        Path root = Path.of(request.getProjectRoot())
-                .toAbsolutePath()
-                .normalize();
+        this.validateProjectRoot(request.getProjectRoot());
 
-        if (!Files.isDirectory(root)) {
-            throw new IllegalArgumentException(
-                    "La ruta no existe o no es un directorio: " + root
-            );
-        }
-        System.out.println("Petición recibida");
+        System.out.println("Petición recibida"); // To debug
 
         return projectIndexService.index(request.getProjectRoot());
     }
+
+    @PostMapping("/search")
+    public SearchReport search(@Valid @RequestBody SearchRequest request) throws IOException, NoSuchAlgorithmException {
+        String projectRoot = request.getProjectRoot();
+        String question = request.getQuestion();
+        Integer k = request.getK();
+
+        this.validateProjectRoot(projectRoot);
+
+        System.out.println("Petición recibida"); // To debug
+
+        IndexReport indexReport = projectIndexService.index(request.getProjectRoot());
+
+        System.out.println("Indexación completa"); // To debug
+
+        SearchReport searchReport = projectSearchService.search(projectRoot, question, k, indexReport);
+
+        System.out.println("Búsqueda realizada"); // To debug, delete and return directly the searchReport
+
+        return searchReport;
+    }
+
+    private void validateProjectRoot(String projectRoot) {
+        Path root = Path.of(projectRoot).toAbsolutePath().normalize();
+
+        if (!Files.isDirectory(root)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "projectRoot debe apuntar a un directorio existente"
+            );
+        }
+    }
+
 }
