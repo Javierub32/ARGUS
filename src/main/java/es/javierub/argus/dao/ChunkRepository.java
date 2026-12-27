@@ -125,10 +125,12 @@ public class ChunkRepository {
 
 
             List<SearchHit> results = new ArrayList<>();
+            int i = 1;
             for (ScoreDoc hit : hits) {
                 Document document = storedFields.document(hit.doc);
 
                 results.add(new SearchHit(
+                        "H" + i,
                         document.get("chunkId"),
                         hit.score,
                         document.get("relativePath"),
@@ -136,6 +138,8 @@ public class ChunkRepository {
                         document.getField("endLine").numericValue().intValue(),
                         document.get("content")
                 ));
+
+                i++;
             }
 
             return new SearchResult(results, openIndexMs, topKSearchMs);

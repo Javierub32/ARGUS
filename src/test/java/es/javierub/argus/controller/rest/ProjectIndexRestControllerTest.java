@@ -2,6 +2,7 @@ package es.javierub.argus.controller.rest;
 
 import es.javierub.argus.dto.IndexReport;
 import es.javierub.argus.dto.IndexRequest;
+import es.javierub.argus.service.ProjectAnswerService;
 import es.javierub.argus.service.ProjectIndexService;
 import es.javierub.argus.service.ProjectSearchService;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,8 @@ class ProjectIndexRestControllerTest {
 
     private final ProjectIndexService service = mock(ProjectIndexService.class);
     private final ProjectIndexRestController controller =
-            new ProjectIndexRestController(service, mock(ProjectSearchService.class));
+            new ProjectIndexRestController(service, mock(ProjectSearchService.class),
+                    mock(ProjectAnswerService.class));
 
     /** Verifies that a valid path is delegated to the indexing service. */
     @Test
