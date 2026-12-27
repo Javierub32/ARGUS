@@ -11,6 +11,7 @@ import es.javierub.argus.entity.IndexedFileEntity;
 import es.javierub.argus.indexing.*;
 import es.javierub.argus.mapper.CodeChunkMapper;
 import es.javierub.argus.mapper.IndexedFileMapper;
+import lombok.extern.slf4j.Slf4j;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +43,7 @@ import java.util.concurrent.TimeUnit;
  * @see FileScanner
  * @see IndexReport
  */
+@Slf4j
 @Service
 @AllArgsConstructor
 public class ProjectIndexService {
@@ -76,12 +78,14 @@ public class ProjectIndexService {
         String projectId = Hasher.sha256(root.toString().replace('\\', '/'));
         boolean fullReindex = chunkRepository.requiresFullReindex(projectId);
 
+        log.debug("Starting project indexing: projectId={}, fullReindex={}", projectId, fullReindex);
         long initIndexing = System.nanoTime();
 
         int newFiles = 0;
         int editedFiles = 0;
 
         List<Path> paths = fileScanner.scan(root);
+        log.debug("Project scan completed: filesDetected={}", paths.size());
 
         List<IndexedFileEntity> filesToIndex = new ArrayList<>();
         List<IndexedFileEntity> oldFiles = new ArrayList<>();
@@ -92,23 +96,24 @@ public class ProjectIndexService {
         for (Path path: paths) {
             IndexedFileEntity file = indexedFileService.createIndexedFile(root, projectId, path);
 
-            System.out.println("Indexando:" + file.getRelativePath());
-
             Optional<IndexedFileEntity> prevFile = indexedFileRepository.findByProjectIdAndFileId(projectId, file.getFileId());
             // If the file does not exist, it is new and must be indexed.
             if (prevFile.isEmpty()) {
+                log.debug("New file detected: {}", file.getRelativePath());
                 newFiles++;
                 filesToIndex.add(file);
                 currentFilesIds.add(file.getFileId());
 
             // If the file exists but its hash has changed, index it again.
             } else if (prevFile.isPresent() && !prevFile.get().getSha256().equals(file.getSha256())){
+                log.debug("Modified file detected: {}", file.getRelativePath());
                 editedFiles++;
                 filesToIndex.add(file);
                 currentFilesIds.add(file.getFileId());
 
             // If the embedding model has changed
             } else if (fullReindex) {
+                log.debug("File scheduled for full reindex: {}", file.getRelativePath());
                 filesToIndex.add(file);
                 currentFilesIds.add(file.getFileId());
 
@@ -142,7 +147,8 @@ public class ProjectIndexService {
             file.setChunkCount(fileChunks.size());
             file.setIndexationMs(chunkingMs);
             chunks.addAll(fileChunks);
-            System.out.println("Para " + file.getRelativePath() + " se ha usado: " + (fileChunks.size() > 1 ? "treeSitter" : "wholeFile") + ", se han generado: " + fileChunks.size() + "chunks");
+            log.debug("File processed: file={}, chunks={}, durationMs={}",
+                    file.getRelativePath(), fileChunks.size(), chunkingMs);
 
             // To debug: Delete before project submit
             codeChunkService.replaceFile(projectId, file.getFileId(), fileChunks);
@@ -153,6 +159,7 @@ public class ProjectIndexService {
         }
 
         for (IndexedFileEntity file : deletedFiles) {
+            log.debug("Removing deleted file from index: {}", file.getRelativePath());
             if (!fullReindex) {
                 chunkRepository.deleteFileChunks(projectId, file.getFileId());
             }
@@ -177,6 +184,11 @@ public class ProjectIndexService {
         jsonWriter.write(projectId, "chunks", chunks);
 
         indexedFileService.replaceProject(projectId, currentFiles);
+
+        log.info("Indexing completed: projectId={}, detected={}, new={}, modified={}, unchanged={}, "
+                        + "deleted={}, chunks={}, durationMs={}",
+                projectId, paths.size(), newFiles, editedFiles, paths.size() - newFiles - editedFiles,
+                deletedFiles.size(), processedChunks, indexTime);
 
         return new IndexReport(
                 root.toString(),
