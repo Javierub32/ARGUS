@@ -113,14 +113,28 @@ que reconstruir el índice y el estado de indexación del proyecto. Los hashes
 del código siguen siendo los mismos y el escaneo incremental conservaría los
 fragmentos anteriores.
 
+## Logging
+
+ARGUS muestra los logs en la consola y los guarda en
+`~/.argus/logs/argus.log`. Los niveles de log definidos son:
+- `INFO` incluye los resúmenes de indexación, búsqueda y generación de
+  respuestas, además de las advertencias y los errores.
+- `DEBUG` añade los detalles de cada archivo: la estrategia de fragmentación
+  utilizada, el número de fragmentos generados y el tiempo de procesamiento.
+
+El sistema archiva y comprime el fichero de logs al cambiar de día o cuando alcanza
+los 10 MB. Conserva hasta 30 días de historial. Si los archivos comprimidos
+superan en conjunto los 500 MB, elimina los más antiguos.
+
 ## Decisiones de arquitectura
 
 - Aceptados. [0001 · Ollama local](docs/adr/0001-ejecutar-los-modelos-en-local.md),
   [0002 · H2 embebido](docs/adr/0002-guardar-el-estado-de-los-archivos-en-h2.md),
   [0003 · Lucene](docs/adr/0003-usar-lucene-como-indice-vectorial.md),
   [0004 · Detección por contenido](docs/adr/0004-detectar-los-archivos-indexables.md),
-  [0005 · Reindexación con SHA-256](docs/adr/0005-reindexar-archivos-mediante-sha-256.md)
-  y [0006 · Fragmentación de Java con Tree-sitter](docs/adr/0006-fragmentar-java-con-tree-sitter.md).
+  [0005 · Reindexación con SHA-256](docs/adr/0005-reindexar-archivos-mediante-sha-256.md),
+  [0006 · Fragmentación de Java con Tree-sitter](docs/adr/0006-fragmentar-java-con-tree-sitter.md)
+  y [0008 · Logs locales de ARGUS](docs/adr/0008-registrar-la-actividad-de-argus-mediante-logs-locales.md).
 - Propuesto. [0007 · Ampliación de la recuperación vectorial con el grafo Java](docs/adr/0007-ampliar-la-recuperacion-vectorial-con-el-grafo.md).
 
 ## Pruebas y empaquetado
