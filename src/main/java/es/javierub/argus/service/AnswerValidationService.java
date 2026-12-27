@@ -94,7 +94,7 @@ public class AnswerValidationService {
 
     private Set<String> extractAnswerCitations(String answer) {
 
-        Set<String> citations = new LinkedHashSet<>();
+        Set<String> citations = new HashSet<>();
 
         Matcher matcher = CITATION_PATTERN.matcher(answer);
 

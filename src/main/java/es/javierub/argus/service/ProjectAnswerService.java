@@ -81,9 +81,7 @@ public class ProjectAnswerService {
         answerReport.setSearchMetrics(searchReport.getSearchMetrics());
         answerReport.setAnswerMetrics(null); //Todo: Fill the metrics
 
-        List<SearchHit> hitsToSend = searchReport.getHits().stream()
-                .map(hit -> hit.withContent(null)).toList();
-        answerReport.setReferences(hitsToSend);
+        answerReport.setReferences(buildReferences(hits));
         answerReport.setCitations(citations);
 
         return answerReport;
@@ -100,7 +98,7 @@ public class ProjectAnswerService {
                     .call()
                     .entity(LLMReport.class);
         } catch (Exception e) {
-            if (e.getCause() instanceof JacksonException) {
+            if (e instanceof JacksonException || e.getCause() instanceof JacksonException) {
                 throw new InvalidLLMResponseException("The LLM returned an invalid JSON response", e);
             }
 
@@ -122,9 +120,8 @@ public class ProjectAnswerService {
         report.setIndexReport(searchReport.getIndexReport());
         report.setSearchMetrics(searchReport.getSearchMetrics());
 
-        List<SearchHit> hitsToSend = searchReport.getHits().stream()
-                .map(hit -> hit.withContent(null)).toList();
-        report.setReferences(hitsToSend);
+
+        report.setReferences(buildReferences(searchReport.getHits()));
 
         return report;
     }
@@ -166,5 +163,14 @@ public class ProjectAnswerService {
         }
 
         return context.toString();
+    }
+
+    private List<SearchHit> buildReferences(List<SearchHit> hits) {
+        if (hits == null) {
+            return List.of();
+        }
+
+        // I returned the hit without content to have a json smaller, change if necessary
+        return hits.stream().map(hit -> hit.withContent(null)).toList();
     }
 }
