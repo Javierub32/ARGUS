@@ -50,7 +50,7 @@ public class ProjectAnswerService {
 
         LLMReport llmReport = this.generateAnswer(question, context);
 
-        if (llmReport == null|| !llmReport.isSufficientEvidence()) {
+        if (llmReport == null|| !llmReport.getSufficientEvidence()) {
             return insufficientEvidence(question);
         }
 
@@ -58,7 +58,7 @@ public class ProjectAnswerService {
         AnswerReport answerReport = new AnswerReport();
         answerReport.setQuestion(question);
         answerReport.setAnswer(llmReport.getAnswer());
-        answerReport.setSufficientEvidence(llmReport.isSufficientEvidence());
+        answerReport.setSufficientEvidence(llmReport.getSufficientEvidence());
 
         answerReport.setIndexReport(searchReport.getIndexReport());
         answerReport.setSearchMetrics(searchReport.getSearchMetrics());

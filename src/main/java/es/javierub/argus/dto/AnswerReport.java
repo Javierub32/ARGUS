@@ -5,6 +5,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.util.List;
+import java.util.Set;
 
 @Data
 @NoArgsConstructor
@@ -13,12 +14,14 @@ public class AnswerReport {
     private String question;
     private String answer;
     private boolean sufficientEvidence;
+    private Set<String> citations;
+
 
     private IndexReport indexReport;
     private SearchMetrics searchMetrics;
     private AnswerMetrics answerMetrics;
 
-    // Todo: Put "content" to null before return the DTO
     private List<SearchHit> references;
+
 
 }

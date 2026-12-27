@@ -12,5 +12,5 @@ import java.util.List;
 public class LLMReport {
     private String answer;
     private List<String> citations;
-    private boolean sufficientEvidence;
+    private Boolean sufficientEvidence;
 }
