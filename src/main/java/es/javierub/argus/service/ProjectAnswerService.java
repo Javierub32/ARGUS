@@ -1,6 +1,9 @@
 package es.javierub.argus.service;
 
+import es.javierub.argus.dto.AnswerReport;
+import es.javierub.argus.dto.LLMReport;
 import es.javierub.argus.dto.SearchHit;
+import es.javierub.argus.dto.SearchReport;
 import lombok.AllArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
@@ -16,7 +19,7 @@ public class ProjectAnswerService {
 
     Rules:
     1. Answer using only the provided source code fragments.
-    2. Cite each supported claim using [C1], [C2], etc.
+    2. Cite each supported claim using [H1], [H2], etc.
     3. Never invent files, methods or line numbers.
     4. Use only citation identifiers present in the context.
     5. If the evidence is insufficient, explicitly say so.
@@ -36,8 +39,61 @@ public class ProjectAnswerService {
 
     private final ChatClient chatClient;
 
+    public AnswerReport answer(String question, SearchReport searchReport) {
+        List<SearchHit> hits = searchReport.getHits();
+
+        if (hits == null || hits.isEmpty()) {
+            return insufficientEvidence(question);
+        }
+
+        String context = this.buildContext(hits);
+
+        LLMReport llmReport = this.generateAnswer(question, context);
+
+        if (llmReport == null|| !llmReport.isSufficientEvidence()) {
+            return insufficientEvidence(question);
+        }
+
+        // Todo: Validate data with heuristics
+        AnswerReport answerReport = new AnswerReport();
+        answerReport.setQuestion(question);
+        answerReport.setAnswer(llmReport.getAnswer());
+        answerReport.setSufficientEvidence(llmReport.isSufficientEvidence());
+
+        answerReport.setIndexReport(searchReport.getIndexReport());
+        answerReport.setSearchMetrics(searchReport.getSearchMetrics());
+        answerReport.setAnswerMetrics(null); //Todo: Fill the metrics
+
+        List<SearchHit> hitsToSend =
+                searchReport.getHits().stream().map(hit -> hit.withContent(null)).toList();
+        answerReport.setReferences(hitsToSend);
+
+        return answerReport;
+    }
 
 
+
+    private LLMReport generateAnswer(String question, String context) {
+        return this.chatClient
+                .prompt()
+                .system(SYSTEM_PROMPT)
+                .user(buildPrompt(question, context))
+                .call()
+                .entity(LLMReport.class);
+    }
+
+    private AnswerReport insufficientEvidence(String question) {
+
+        AnswerReport report = new AnswerReport();
+
+        report.setQuestion(question);
+        report.setSufficientEvidence(false);
+        report.setReferences(List.of());
+
+        report.setAnswer("I haven't found enough information to answer this question");
+
+        return report;
+    }
 
 
     private String buildPrompt(String question, String context) {

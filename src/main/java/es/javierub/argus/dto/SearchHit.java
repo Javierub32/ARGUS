@@ -3,6 +3,7 @@ package es.javierub.argus.dto;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.With;
 
 @Data
 @NoArgsConstructor
@@ -14,5 +15,7 @@ public class SearchHit {
     private  String relativePath;
     private  Integer startLine;
     private  Integer endLine;
+
+    @With
     private  String content;
 }
