@@ -10,6 +10,7 @@ import es.javierub.argus.indexing.Hasher;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import lombok.extern.slf4j.Slf4j;
 import lombok.AllArgsConstructor;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+@Slf4j
 @Service
 @AllArgsConstructor
 public class ProjectSearchService {
@@ -37,6 +39,7 @@ public class ProjectSearchService {
         Path root = Path.of(projectRoot).toAbsolutePath().normalize();
         String projectId = Hasher.sha256(root.toString().replace('\\', '/'));
 
+        log.debug("Starting semantic search: k={}", k);
         long initDuration = System.nanoTime();
 
         // We init the embeding of the question
@@ -63,6 +66,8 @@ public class ProjectSearchService {
         long durationTime = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - initDuration);
         searchMetrics.setDurationMs(durationTime);
 
+        log.info("Semantic search completed: k={}, hits={}, embeddingMs={}, searchMs={}, durationMs={}",
+                k, searchResult.hits().size(), embeddingQuestionMs, searchingTime, durationTime);
         return searchReport;
     }
 

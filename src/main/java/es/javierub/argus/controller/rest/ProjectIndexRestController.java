@@ -48,8 +48,6 @@ public class ProjectIndexRestController {
     public IndexReport index(@Valid @RequestBody IndexRequest request) throws IOException, NoSuchAlgorithmException {
         this.validateProjectRoot(request.getProjectRoot());
 
-        System.out.println("Petición recibida"); // To debug
-
         return projectIndexService.index(request.getProjectRoot());
     }
 
@@ -61,17 +59,8 @@ public class ProjectIndexRestController {
 
         this.validateProjectRoot(projectRoot);
 
-        System.out.println("Petición recibida"); // To debug
-
-        IndexReport indexReport = projectIndexService.index(request.getProjectRoot());
-
-        System.out.println("Indexación completa"); // To debug
-
-        SearchReport searchReport = projectSearchService.search(projectRoot, question, k, indexReport);
-
-        System.out.println("Búsqueda top-k hecha"); // To debug, delete and return directly the searchReport
-
-        return searchReport;
+        IndexReport indexReport = projectIndexService.index(projectRoot);
+        return projectSearchService.search(projectRoot, question, k, indexReport);
     }
 
     @PostMapping("/answer")
@@ -82,21 +71,10 @@ public class ProjectIndexRestController {
 
         this.validateProjectRoot(projectRoot);
 
-        System.out.println("Petición recibida"); // To debug
-
-        IndexReport indexReport = projectIndexService.index(request.getProjectRoot());
-
-        System.out.println("Indexación completa"); // To debug
-
+        IndexReport indexReport = projectIndexService.index(projectRoot);
         SearchReport searchReport = projectSearchService.search(projectRoot, question, k, indexReport);
 
-        System.out.println("Búsqueda top-k hecha"); // To debug, delete and return directly the searchReport
-
-        AnswerReport answerReport = projectAnswerService.answer(question, searchReport);
-
-        System.out.println("Respuesta del LLM conseguida, devolviendo resultados..."); // To debug, delete and return directly the searchReport
-
-        return answerReport;
+        return projectAnswerService.answer(question, searchReport);
     }
 
     private void validateProjectRoot(String projectRoot) {

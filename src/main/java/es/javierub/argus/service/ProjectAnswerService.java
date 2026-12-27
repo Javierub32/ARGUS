@@ -2,6 +2,7 @@ package es.javierub.argus.service;
 
 import es.javierub.argus.dto.*;
 import es.javierub.argus.exception.InvalidLLMResponseException;
+import lombok.extern.slf4j.Slf4j;
 import lombok.AllArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ProjectAnswerService {
@@ -58,11 +60,13 @@ public class ProjectAnswerService {
         List<SearchHit> hits = searchReport.getHits();
 
         if (hits == null || hits.isEmpty()) {
+            log.info("Answer generation skipped: no relevant hits");
             return insufficientEvidence(question, searchReport);
         }
 
         String context = this.buildContext(hits);
 
+        log.debug("Starting answer generation: hits={}", hits.size());
         long initGeneration = System.nanoTime();
         LLMReport llmReport = this.generateAnswer(question, context);
         long generationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - initGeneration);
@@ -71,6 +75,7 @@ public class ProjectAnswerService {
         Set<String> citations = answerValidationService.validate(llmReport, hits);
 
         if (!llmReport.getSufficientEvidence()) {
+            log.info("Insufficient evidence reported by LLM: generationMs={}", generationMs);
             return insufficientEvidence(question, searchReport);
         }
 
@@ -86,6 +91,8 @@ public class ProjectAnswerService {
         answerReport.setReferences(buildReferences(hits));
         answerReport.setCitations(citations);
 
+        log.info("Answer generated: sufficientEvidence={}, citations={}, generationMs={}",
+                llmReport.getSufficientEvidence(), citations.size(), generationMs);
         return answerReport;
     }
 
