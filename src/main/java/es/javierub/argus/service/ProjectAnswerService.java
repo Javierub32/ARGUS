@@ -1,9 +1,6 @@
 package es.javierub.argus.service;
 
-import es.javierub.argus.dto.AnswerReport;
-import es.javierub.argus.dto.LLMReport;
-import es.javierub.argus.dto.SearchHit;
-import es.javierub.argus.dto.SearchReport;
+import es.javierub.argus.dto.*;
 import es.javierub.argus.exception.InvalidLLMResponseException;
 import lombok.AllArgsConstructor;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +10,7 @@ import tools.jackson.core.JacksonException;
 
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 @Service
 @RequiredArgsConstructor
@@ -56,6 +54,7 @@ public class ProjectAnswerService {
     private final AnswerValidationService answerValidationService;
 
     public AnswerReport answer(String question, SearchReport searchReport) {
+        AnswerMetrics answerMetrics = new AnswerMetrics();
         List<SearchHit> hits = searchReport.getHits();
 
         if (hits == null || hits.isEmpty()) {
@@ -64,7 +63,10 @@ public class ProjectAnswerService {
 
         String context = this.buildContext(hits);
 
+        long initGeneration = System.nanoTime();
         LLMReport llmReport = this.generateAnswer(question, context);
+        long generationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - initGeneration);
+        answerMetrics.setGenerationMs(generationMs);
 
         Set<String> citations = answerValidationService.validate(llmReport, hits);
 
@@ -79,7 +81,7 @@ public class ProjectAnswerService {
 
         answerReport.setIndexReport(searchReport.getIndexReport());
         answerReport.setSearchMetrics(searchReport.getSearchMetrics());
-        answerReport.setAnswerMetrics(null); //Todo: Fill the metrics
+        answerReport.setAnswerMetrics(answerMetrics);
 
         answerReport.setReferences(buildReferences(hits));
         answerReport.setCitations(citations);

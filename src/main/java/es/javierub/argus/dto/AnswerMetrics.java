@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class AnswerMetrics {
+    //Todo: Think about if all of these metrics are useful, delete if not
     private long contextBuildingMs;
     private long generationMs;
     private long validationMs;
