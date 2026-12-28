@@ -143,8 +143,18 @@
             <plugin>
                 <groupId>org.graalvm.buildtools</groupId>
                 <artifactId>native-maven-plugin</artifactId>
-            </plugin>
 
+                <configuration>
+                    <imageName>argus</imageName>
+
+                    <buildArgs>
+                        <buildArg>--enable-native-access=ALL-UNNAMED</buildArg>
+                        <buildArg>-H:+UnlockExperimentalVMOptions</buildArg>
+                        <buildArg>-H:+SharedArenaSupport</buildArg>
+                        <buildArg>-H:-UnlockExperimentalVMOptions</buildArg>
+                    </buildArgs>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
@@ -191,5 +201,63 @@
 
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>native</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.graalvm.buildtools</groupId>
+                        <artifactId>native-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>build-native-executable</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>compile-no-fork</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <version>3.1.0</version>
+                        <executions>
+                            <execution>
+                                <id>package-windows-distribution</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>run</goal>
+                                </goals>
+                                <configuration>
+                                    <target>
+                                        <property name="argus.dist" location="${project.build.directory}/ARGUS"/>
+                                        <property name="argus.native" value="native/dist/windows-x64"/>
+                                        <mkdir dir="${argus.dist}/${argus.native}"/>
+
+                                        <copy file="${project.build.directory}/argus.exe" todir="${argus.dist}"/>
+                                        <copy todir="${argus.dist}">
+                                            <fileset dir="${project.build.directory}" includes="*.dll"/>
+                                        </copy>
+                                        <copy file="${project.basedir}/${argus.native}/tree-sitter.dll"
+                                              todir="${argus.dist}/${argus.native}"/>
+                                        <copy file="${project.basedir}/${argus.native}/tree-sitter-java.dll"
+                                              todir="${argus.dist}/${argus.native}"/>
+
+                                        <zip destfile="${project.build.directory}/ARGUS-windows-x64.zip">
+                                            <zipfileset dir="${argus.dist}" prefix="ARGUS"/>
+                                        </zip>
+                                    </target>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 
 </project>
