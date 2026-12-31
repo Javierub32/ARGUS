@@ -1,6 +1,7 @@
 name: Backend release
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
     types: [closed]
@@ -8,16 +9,19 @@ on:
 permissions:
   contents: read
 
+env:
+  COMMIT: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+
 jobs:
   version:
-    if: github.event.pull_request.merged == true
+    if: github.event.pull_request.merged == true || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          ref: ${{ env.COMMIT }}
           fetch-depth: 0
           persist-credentials: false
       - id: version
@@ -33,15 +37,19 @@ jobs:
               pom = subprocess.check_output(["git", "show", f"{ref}:pom.xml"])
               return ET.fromstring(pom).findtext("{*}version").strip()
 
-          previous = version(os.environ["BASE"])
+          previous = None if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch" else version(os.environ["BASE"])
           current = version("HEAD")
-          print(f"Maven version: {previous} -> {current}")
-          if current != previous and re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", current):
+          print(f"Maven version: {current}")
+          if current == previous:
+              print("Version unchanged, skipping release")
+          elif re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", current):
               tag = f"v{current}"
               if subprocess.check_output(["git", "tag", "--list", tag]).strip():
                   raise SystemExit(f"Tag {tag} already exists")
               with open(os.environ["GITHUB_OUTPUT"], "a") as output:
                   print(f"tag={tag}", file=output)
+          else:
+              print("Skipping non-stable version")
           PY
 
   release:
@@ -52,18 +60,31 @@ jobs:
       contents: write
     env:
       TAG: ${{ needs.version.outputs.tag }}
-      COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          ref: ${{ env.COMMIT }}
           persist-credentials: false
-      - uses: graalvm/setup-graalvm@v1
+      - name: Install Oracle GraalVM 25+37.1
+        run: |
+          $zip = "$env:RUNNER_TEMP\graalvm.zip"
+          $dest = "$env:RUNNER_TEMP\graalvm"
+          $url = 'https://download.oracle.com/graalvm/25/archive/graalvm-jdk-25_windows-x64_bin.zip'
+          curl.exe --fail --location --retry 3 --output $zip $url
+          if ($LASTEXITCODE -ne 0) { throw 'GraalVM download failed' }
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '26388e7e448ba3341102ddfa29a3f514b2449e5876de26641b9fefb3cee2e584') {
+            throw 'Unexpected GraalVM archive checksum'
+          }
+          Expand-Archive $zip $dest
+          $jdk = (Get-ChildItem $dest -Directory -Filter 'graalvm-jdk-*').FullName
+          & "$jdk\bin\native-image.cmd" --version
+          "JAVA_HOME=$jdk" >> $env:GITHUB_ENV
+          "$jdk\bin" >> $env:GITHUB_PATH
+      - uses: actions/cache@v4
         with:
-          java-version: '25'
-          distribution: graalvm
-          cache: maven
-      - name: Run tests on the merged commit
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+      - name: Run tests on the release commit
         run: .\mvnw.cmd -B -ntp test
       - name: Build Windows x64 distribution with MSVC
         shell: cmd
