@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Compiled output
+dist/
+out/
+
+# VS Code extension tests
+.vscode-test/
+
+# Packaged extensions
+*.vsix
+
+# TypeScript cache
+*.tsbuildinfo
+
+# Logs
+*.log
+
+# Shared VS Code development configuration
+!.vscode/
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
+!.vscode/extensions.json
