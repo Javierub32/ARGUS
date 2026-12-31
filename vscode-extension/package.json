@@ -14,8 +14,9 @@
   "contributes": {
     "commands": [
       {
-        "command": "argus.helloWorld",
-        "title": "Hello World"
+		"command": "argus.showWorkspace",
+		"category": "ARGUS",
+		"title": "Mostrar proyecto abierto"
       }
     ]
   },

@@ -1,26 +1,45 @@
-// The module 'vscode' contains the VS Code extensibility API
-// Import the module and reference it with the alias vscode in your code below
 import * as vscode from 'vscode';
 
-// This method is called when your extension is activated
-// Your extension is activated the very first time the command is executed
 export function activate(context: vscode.ExtensionContext) {
+    const disposable = vscode.commands.registerCommand(
+        'argus.showWorkspace',
+        async () => {
+            const folders = vscode.workspace.workspaceFolders;
 
-	// Use the console to output diagnostic information (console.log) and errors (console.error)
-	// This line of code will only be executed once when your extension is activated
-	console.log('Congratulations, your extension "argus" is now active!');
+            if (!folders || folders.length === 0) {
+                vscode.window.showWarningMessage(
+                    'ARGUS: No hay ningún proyecto abierto.'
+                );
+                return;
+            }
 
-	// The command has been defined in the package.json file
-	// Now provide the implementation of the command with registerCommand
-	// The commandId parameter must match the command field in package.json
-	const disposable = vscode.commands.registerCommand('argus.helloWorld', () => {
-		// The code you place here will be executed every time your command is executed
-		// Display a message box to the user
-		vscode.window.showInformationMessage('Hello World from ARGUS!');
-	});
+            const folder = folders.length === 1
+                ? folders[0]
+                : await vscode.window.showWorkspaceFolderPick({
+                    placeHolder: 'Selecciona el proyecto que quieres analizar con ARGUS'
+                });
 
-	context.subscriptions.push(disposable);
+            if (!folder) {
+                return;
+            }
+
+            if (folder.uri.scheme !== 'file' || vscode.env.remoteName) {
+                vscode.window.showWarningMessage(
+                    'ARGUS solo admite proyectos locales por el momento.'
+                );
+                return;
+            }
+
+            const projectName = folder.name;
+            const projectRoot = folder.uri.fsPath;
+
+            vscode.window.showInformationMessage(
+                `Proyecto: ${projectName} | Ruta: ${projectRoot}`
+            );
+        }
+    );
+
+    context.subscriptions.push(disposable);
 }
 
-// This method is called when your extension is deactivated
 export function deactivate() {}
