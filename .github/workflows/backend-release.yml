@@ -108,4 +108,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$env:TAG" target/ARGUS-windows-x64.zip --target "$env:COMMIT" --title "ARGUS $env:TAG" --generate-notes
+          gh release create "$TAG" target/ARGUS-windows-x64.zip --target "$COMMIT" --title "ARGUS $TAG" --generate-notes
