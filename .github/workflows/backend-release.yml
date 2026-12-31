@@ -1,0 +1,83 @@
+name: Backend release
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        name: Check for a new stable Maven version
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess
+          import xml.etree.ElementTree as ET
+
+          def version(ref):
+              pom = subprocess.check_output(["git", "show", f"{ref}:pom.xml"])
+              return ET.fromstring(pom).findtext("{*}version").strip()
+
+          previous = version(os.environ["BASE"])
+          current = version("HEAD")
+          print(f"Maven version: {previous} -> {current}")
+          if current != previous and re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", current):
+              tag = f"v{current}"
+              if subprocess.check_output(["git", "tag", "--list", tag]).strip():
+                  raise SystemExit(f"Tag {tag} already exists")
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                  print(f"tag={tag}", file=output)
+          PY
+
+  release:
+    needs: version
+    if: needs.version.outputs.tag != ''
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '25'
+          distribution: graalvm
+          cache: maven
+      - name: Run tests on the merged commit
+        run: .\mvnw.cmd -B -ntp test
+      - name: Build Windows x64 distribution with MSVC
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          call mvnw.cmd -B -ntp -Pnative clean verify -DskipTests
+      - name: Verify ZIP contents
+        run: |
+          Expand-Archive target/ARGUS-windows-x64.zip target/check
+          foreach ($file in 'argus.exe', 'native/dist/windows-x64/tree-sitter.dll', 'native/dist/windows-x64/tree-sitter-java.dll') {
+            if (!(Test-Path "target/check/ARGUS/$file" -PathType Leaf)) { throw "Missing $file" }
+          }
+      - name: Create tag and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$env:TAG" target/ARGUS-windows-x64.zip --target "$env:COMMIT" --title "ARGUS $env:TAG" --generate-notes

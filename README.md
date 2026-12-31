@@ -288,7 +288,7 @@ del repositorio:
 $env:ARGUS_NATIVE_DIR = "$PWD\native\dist\windows-x64"
 
 java --enable-native-access=ALL-UNNAMED `
-    -jar .\target\argus-0.0.1-SNAPSHOT.jar
+    -jar .\target\argus-0.1.0.jar
 ```
 
 ### Generación del ejecutable para Windows x64

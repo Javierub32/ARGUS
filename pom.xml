@@ -14,7 +14,7 @@
 
     <groupId>es.javierub</groupId>
     <artifactId>argus</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>0.1.0</version>
 
     <name>ARGUS</name>
     <description>Augmented Retrieval and Generation for Understanding Source Code</description>
