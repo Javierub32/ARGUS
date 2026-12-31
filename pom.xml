@@ -148,6 +148,7 @@
                     <imageName>argus</imageName>
 
                     <buildArgs>
+                        <buildArg>-O1</buildArg>
                         <buildArg>--enable-native-access=ALL-UNNAMED</buildArg>
                         <buildArg>-H:+UnlockExperimentalVMOptions</buildArg>
                         <buildArg>-H:+SharedArenaSupport</buildArg>
