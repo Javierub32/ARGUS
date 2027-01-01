@@ -1,0 +1,384 @@
+/* Layout */
+
+.app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+}
+
+/* Cabecera */
+
+.chat-header {
+    padding: 10px 12px;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--vscode-panel-border);
+}
+
+.header-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+
+.header-title strong {
+    font-size: 13px;
+    letter-spacing: 1px;
+}
+
+.icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px;
+    border-radius: 5px;
+}
+
+.icon-button:not(:disabled):hover {
+    background: var(--vscode-toolbar-hoverBackground);
+}
+
+/* Conexión */
+
+.connection-status {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: var(--vscode-descriptionForeground);
+}
+
+.connection-message {
+    flex: 1;
+    overflow-wrap: anywhere;
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--vscode-descriptionForeground);
+}
+
+[data-status="connected"] .status-dot {
+    background: var(--vscode-testing-iconPassed, #4caf50);
+}
+
+[data-status="disconnected"] .status-dot,
+[data-status="error"] .status-dot {
+    background: var(--vscode-errorForeground);
+}
+
+[data-status="checking"] .status-dot {
+    background: var(--vscode-editorWarning-foreground);
+}
+
+/* Conversación */
+
+.chat {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 14px;
+    overflow-wrap: anywhere;
+}
+
+.chat,
+.chat pre,
+.markdown-content,
+.chat-input textarea {
+    scrollbar-width: thin;
+    scrollbar-color: var(--vscode-scrollbarSlider-background, #8886) transparent;
+}
+
+.chat:hover,
+.chat pre:hover,
+.markdown-content:hover,
+.chat-input textarea:focus {
+    scrollbar-color: var(--vscode-scrollbarSlider-hoverBackground, #8889) transparent;
+}
+
+.message-list {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+/* Bienvenida */
+
+.welcome-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: auto;
+    width: 100%;
+    max-width: 340px;
+    text-align: center;
+}
+
+.welcome-screen h1 {
+    margin: 12px 0 4px;
+    font-size: 20px;
+    letter-spacing: 2px;
+}
+
+.welcome-screen p {
+    margin: 4px 0 24px;
+    color: var(--vscode-descriptionForeground);
+}
+
+.suggestions {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    gap: 8px;
+}
+
+.suggestion {
+    padding: 12px;
+    text-align: left;
+    border-radius: 8px;
+    border: 1px solid var(--vscode-panel-border);
+}
+
+.suggestion:hover {
+    background: var(--vscode-list-hoverBackground);
+}
+
+/* Mensajes */
+
+.message-user {
+    align-self: flex-end;
+    max-width: 90%;
+    padding: 10px 13px;
+    border-radius: 12px;
+    background: var(--vscode-input-background);
+    color: var(--vscode-input-foreground);
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+
+.message-assistant {
+    min-width: 0;
+    line-height: 1.65;
+}
+
+.assistant-name {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 8px;
+}
+
+/* Markdown */
+
+.markdown-content {
+    min-width: 0;
+    overflow-x: auto;
+}
+
+.markdown-content p {
+    margin: 0 0 12px;
+}
+
+.markdown-content pre {
+    overflow-x: auto;
+    padding: 12px;
+    border-radius: 7px;
+    background: var(--vscode-textCodeBlock-background);
+}
+
+.markdown-content code {
+    font-family: var(--vscode-editor-font-family);
+    font-size: 0.95em;
+}
+
+.markdown-content :not(pre) > code {
+    padding: 2px 4px;
+    border-radius: 3px;
+    color: var(--vscode-textPreformat-foreground);
+    background: var(--vscode-textCodeBlock-background);
+}
+
+.markdown-content ul,
+.markdown-content ol {
+    padding-left: 22px;
+}
+
+.markdown-content table {
+    border-collapse: collapse;
+}
+
+.markdown-content td,
+.markdown-content th {
+    padding: 6px;
+    border: 1px solid var(--vscode-panel-border);
+}
+
+/* Referencias */
+
+.reference-list {
+    margin-top: 12px;
+    font-size: 12px;
+}
+
+.reference-list summary {
+    cursor: pointer;
+    color: var(--vscode-descriptionForeground);
+}
+
+.reference-list ul {
+    list-style: none;
+    padding: 0;
+}
+
+.reference-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 0;
+}
+
+.reference-path {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.reference-lines {
+    flex-shrink: 0;
+    color: var(--vscode-descriptionForeground);
+}
+
+/* Estados */
+
+.thinking {
+    margin-top: 16px;
+    color: var(--vscode-descriptionForeground);
+}
+
+.chat-error,
+.evidence-warning {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    margin: 10px 0;
+    border-radius: 6px;
+}
+
+.chat-error {
+    color: var(--vscode-errorForeground);
+    background: var(--vscode-inputValidation-errorBackground);
+}
+
+.evidence-warning {
+    background: var(--vscode-inputValidation-warningBackground);
+    border: 1px solid var(--vscode-inputValidation-warningBorder);
+}
+
+/* Entrada de preguntas */
+
+.chat-input {
+    flex-shrink: 0;
+    padding: 4px 8px 0;
+}
+
+.chat-input-container {
+    display: flex;
+    align-items: flex-end;
+    padding: 5px 5px 5px 10px;
+    gap: 6px;
+    border-radius: 10px;
+    background: var(--vscode-input-background);
+    border: 1px solid var(--vscode-input-border, transparent);
+}
+
+.chat-input-container:focus-within {
+    border-color: var(--vscode-focusBorder);
+}
+
+.chat-input textarea {
+    flex: 1;
+    min-width: 0;
+    field-sizing: content;
+    min-height: 28px;
+    max-height: 6lh;
+    padding: 4px 0;
+    overflow-y: auto;
+    resize: none;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--vscode-input-foreground);
+    line-height: 1.5;
+}
+
+.chat-input textarea::placeholder {
+    color: var(--vscode-input-placeholderForeground);
+}
+
+.chat-input-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.send-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    color: var(--vscode-button-foreground);
+    background: var(--vscode-button-background);
+}
+
+.send-button:not(:disabled):hover {
+    background: var(--vscode-button-hoverBackground);
+}
+
+.input-hint {
+    display: block;
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--vscode-descriptionForeground);
+}
+
+/* Paneles estrechos */
+
+@media (max-width: 250px) {
+    .chat {
+        padding: 8px;
+    }
+
+    .input-hint {
+        display: none;
+    }
+
+    .message-user {
+        max-width: 100%;
+    }
+}
+
+.argus-logo {
+    display: block;
+    width: 64px;
+    height: 64px;
+    background-color: var(--vscode-foreground);
+
+    mask-image: url('../../../resources/argus.svg');
+    mask-repeat: no-repeat;
+    mask-position: center;
+    mask-size: contain;
+}
+
+.assistant-name .argus-logo {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}

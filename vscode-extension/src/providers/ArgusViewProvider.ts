@@ -103,6 +103,7 @@ export class ArgusViewProvider implements vscode.WebviewViewProvider {
                         http-equiv="Content-Security-Policy"
                         content="
                             default-src 'none';
+							img-src ${webview.cspSource} data:;
                             style-src ${webview.cspSource};
                             script-src 'nonce-${nonce}';
                         "

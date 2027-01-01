@@ -1,3 +1,5 @@
+import { RefreshCw } from 'lucide-react';
+
 import type {
     ConnectionStatus as ConnectionStatusType
 } from '../../../src/types/connection';
@@ -8,26 +10,30 @@ interface ConnectionStatusProps {
     onCheck: () => void;
 }
 
-export default function ConnectionStatus({status, message, onCheck}: ConnectionStatusProps) {
-
-    const isChecking = status === 'checking';
+export default function ConnectionStatus({status, message, onCheck }: ConnectionStatusProps) {
+    const checking = status === 'checking';
 
     return (
-        <section>
-            <div
-                className="connection-status"
-                data-status={status}
-                role="status"
-                aria-live="polite"
+        <div className="connection-status" data-status={status}>
+
+            <span className="status-dot" aria-hidden="true" />
+
+
+            <span className="connection-message" role="status">
+                {message}
+            </span>
+
+            <button
+                type="button"
+                className="icon-button"
+                onClick={onCheck}
+                disabled={checking}
+                title="Comprobar conexión"
+                aria-label="Comprobar conexión"
             >
-                <span className="status-dot" aria-hidden="true"/>
-
-                <span>{message}</span>
-            </div>
-
-            <button type="button" disabled={isChecking} onClick={onCheck}>
-                {isChecking ? 'Comprobando...' : 'Comprobar conexión'}
+                <RefreshCw size={15} />
             </button>
-        </section>
+
+        </div>
     );
 }
