@@ -13,11 +13,16 @@
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
-      {
-		"command": "argus.showWorkspace",
-		"category": "ARGUS",
-		"title": "Mostrar proyecto abierto"
-      }
+		{
+			"command": "argus.showWorkspace",
+			"category": "ARGUS",
+			"title": "Mostrar proyecto abierto"
+		},
+		{
+			"command": "argus.checkConnection",
+			"category": "ARGUS",
+			"title": "Comprobar conexión"
+		}
     ]
   },
   "scripts": {

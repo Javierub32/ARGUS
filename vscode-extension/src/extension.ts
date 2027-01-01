@@ -1,45 +1,25 @@
 import * as vscode from 'vscode';
+import { ArgusClient } from './services/ArgusClient';
+import { showWorkspace } from './commands/showWorkspace';
+import { checkConnection } from './commands/checkConnection';
 
 export function activate(context: vscode.ExtensionContext) {
-    const disposable = vscode.commands.registerCommand(
+    const client = new ArgusClient('http://localhost:8081');
+
+    const showWorkspaceCommand = vscode.commands.registerCommand(
         'argus.showWorkspace',
-        async () => {
-            const folders = vscode.workspace.workspaceFolders;
-
-            if (!folders || folders.length === 0) {
-                vscode.window.showWarningMessage(
-                    'ARGUS: No hay ningún proyecto abierto.'
-                );
-                return;
-            }
-
-            const folder = folders.length === 1
-                ? folders[0]
-                : await vscode.window.showWorkspaceFolderPick({
-                    placeHolder: 'Selecciona el proyecto que quieres analizar con ARGUS'
-                });
-
-            if (!folder) {
-                return;
-            }
-
-            if (folder.uri.scheme !== 'file' || vscode.env.remoteName) {
-                vscode.window.showWarningMessage(
-                    'ARGUS solo admite proyectos locales por el momento.'
-                );
-                return;
-            }
-
-            const projectName = folder.name;
-            const projectRoot = folder.uri.fsPath;
-
-            vscode.window.showInformationMessage(
-                `Proyecto: ${projectName} | Ruta: ${projectRoot}`
-            );
-        }
+        () => showWorkspace()
     );
 
-    context.subscriptions.push(disposable);
+    const checkConnectionCommand = vscode.commands.registerCommand(
+        'argus.checkConnection',
+        () => checkConnection(client)
+    );
+
+    context.subscriptions.push(
+        showWorkspaceCommand,
+        checkConnectionCommand
+    );
 }
 
 export function deactivate() {}
