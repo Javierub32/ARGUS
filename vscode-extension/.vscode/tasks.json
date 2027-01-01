@@ -3,11 +3,13 @@
 {
 	"version": "2.0.0",
 	"tasks": [
+        { "type": "npm", "script": "build:webview", "label": "npm: build:webview", "problemMatcher": [] },
 		{
             "label": "watch",
             "dependsOn": [
                 "npm: watch:tsc",
-                "npm: watch:esbuild"
+                "npm: watch:esbuild",
+                "npm: build:webview"
             ],
             "presentation": {
                 "reveal": "never"

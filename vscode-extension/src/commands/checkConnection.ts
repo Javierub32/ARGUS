@@ -1,13 +1,17 @@
 import * as vscode from 'vscode';
 import type { ArgusClient } from '../services/ArgusClient';
-import { handleArgusError } from '../utils/handleArgusError';
+import { handleArgusConnectionError } from '../utils/handleArgusError';
+import type { ConnectionResult } from '../types/connection';
 
-export async function checkConnection(client: ArgusClient): Promise<void> {
+export async function checkConnection(client: ArgusClient): Promise<ConnectionResult> {
     if (vscode.env.remoteName) {
         vscode.window.showWarningMessage(
             'ARGUS solo admite entornos locales por el momento.'
         );
-        return;
+        return {
+            status: 'error',
+            message: 'Entorno remoto no compatible'
+        };
     }
 
     try {
@@ -24,12 +28,21 @@ export async function checkConnection(client: ArgusClient): Promise<void> {
             vscode.window.showInformationMessage(
                 'ARGUS: Conexión establecida correctamente.'
             );
-        } else {
-            vscode.window.showWarningMessage(
-                `ARGUS: Estado del backend: ${health.status}`
-            );
-        }
+			return {
+                status: 'connected',
+                message: 'Backend conectado'
+            };
+		}
+
+        vscode.window.showWarningMessage(
+            `ARGUS: Estado del backend: ${health.status}`
+        );
+
+        return {
+            status: 'error',
+            message: `Estado del backend: ${health.status}`
+        };
     } catch (error) {
-        handleArgusError(error);
+        return handleArgusConnectionError(error);
     }
 }

@@ -1,3 +1,4 @@
+import axios, { type AxiosInstance } from 'axios';
 interface HealthResponse {
     status: string;
 }
@@ -25,56 +26,47 @@ export class ArgusClientError extends Error {
 }
 
 export class ArgusClient {
+    private readonly client: AxiosInstance;
 
-	private readonly baseUrl: string;
-	private readonly timeoutMs: number;
-
-	constructor(baseUrl: string, timeoutMs: number = 5000) {
-		this.baseUrl = baseUrl;
-		this.timeoutMs = timeoutMs;
-	}
+    constructor(baseUrl: string, timeoutMs: number = 5000) {
+        this.client = axios.create({
+            baseURL: baseUrl,
+            timeout: timeoutMs,
+            adapter: 'http',
+            proxy: false
+        });
+    }
 
     async checkHealth(): Promise<HealthResponse> {
-        const signal = AbortSignal.timeout(this.timeoutMs);
-
         try {
-            const response = await fetch(
-                `${this.baseUrl}/actuator/health`,
-                { signal }
-            );
+            const response = await this.client.get<HealthResponse>('/actuator/health');
 
-            if (!response.ok) {
-                throw new ArgusClientError(
-                    'HTTP',
-                    `HTTP error: ${response.status}`,
-                    response.status
-                );
-            }
-
-            const data: HealthResponse = await response.json() as HealthResponse;
-
-            return data;
-
+            return response.data;
         } catch (error) {
-            if (error instanceof ArgusClientError) {
+
+            if (!axios.isAxiosError(error)) {
                 throw error;
             }
 
-            if (signal.aborted) {
+            if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
                 throw new ArgusClientError(
                     'TIMEOUT',
                     'Health request timed out'
                 );
             }
 
-            if (error instanceof TypeError) {
+            if (error.response) {
                 throw new ArgusClientError(
-                    'CONNECTION',
-                    'Could not connect to ARGUS backend'
+                    'HTTP',
+                    `HTTP error: ${error.response.status}`,
+                    error.response.status
                 );
             }
 
-            throw error;
+            throw new ArgusClientError(
+                'CONNECTION',
+                'Could not connect to ARGUS backend'
+            );
         }
     }
 
