@@ -34,7 +34,7 @@ export default function ChatMessage({ message }: ChatMessageProps) {
                 </div>
             )}
 
-            <MarkdownContent content={message.content} />
+            <MarkdownContent content={message.content} references={message.references ?? []} />
 
             <ReferenceList references={message.references ?? []}/>
 

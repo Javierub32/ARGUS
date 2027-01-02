@@ -150,24 +150,13 @@
 }
 
 /* Mensajes */
-
 .message-user {
     align-self: flex-end;
     max-width: 90%;
     padding: 10px 13px;
     border-radius: 12px;
-    background: var(--vscode-input-background);
-    color: var(--vscode-input-foreground);
-    line-height: 1.6;
-    white-space: pre-wrap;
-}
-.message-user {
-    align-self: flex-end;
-    max-width: 90%;
-    padding: 10px 13px;
-    border-radius: 12px;
-    background-color: var(--vscode-button-background, #0e639c);
-    color: var(--vscode-button-foreground, #fff);
+    background-color: #0e639c;
+    color: #fff;
     line-height: 1.6;
     white-space: pre-wrap;
 }
@@ -446,4 +435,18 @@
     flex-shrink: 0;
     color: var(--vscode-descriptionForeground);
     font-size: 11px;
+}
+
+.inline-reference {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #4daafc;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.inline-reference:hover {
+    color: var(--vscode-textLink-activeForeground);
 }
