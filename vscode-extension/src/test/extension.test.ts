@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import * as vscode from 'vscode';
 import { ArgusViewProvider } from '../providers/ArgusViewProvider';
 import { ArgusClient, ArgusClientError } from '../services/ArgusClient';
+import { ArgusChatService } from '../services/ArgusChatService';
 import type { ConnectionResult } from '../types/connection';
 
 suite('ARGUS', () => {
@@ -33,7 +34,10 @@ suite('ARGUS', () => {
                 onDidChangeVisibility: listener => panel.onDidChangeViewState(() => listener()),
                 show: preserveFocus => panel.reveal(undefined, preserveFocus)
             };
-            new ArgusViewProvider(root).resolveWebviewView(view);
+            const chatService = new ArgusChatService(
+                new ArgusClient('http://localhost:8081')
+            );
+            new ArgusViewProvider(root, chatService).resolveWebviewView(view);
             assert.match(panel.webview.html, /index\.css/);
             assert.deepEqual(await request, { type: 'checkConnection' });
         } finally {

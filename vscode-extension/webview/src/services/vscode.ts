@@ -1,7 +1,6 @@
-const vscode = acquireVsCodeApi();
+import type { WebviewMessage } from '../../../src/types/messages';
 
-export type WebviewMessage =
-| { type: 'checkConnection' };
+const vscode = acquireVsCodeApi();
 
 export function postMessage(message: WebviewMessage): void {
     vscode.postMessage(message);

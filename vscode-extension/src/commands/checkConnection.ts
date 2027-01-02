@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import type { ArgusClient } from '../services/ArgusClient';
-import { handleArgusConnectionError } from '../utils/handleArgusError';
+import { handleArgusConnectionError } from '../utils/handleArgusConectionError';
 import type { ConnectionResult } from '../types/connection';
 
 export async function checkConnection(client: ArgusClient): Promise<ConnectionResult> {

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { ChatMessage, ChatStatus} from '../types/chat';
-import { getMockAnswer } from '../mocks/mockAnswer';
+import { askQuestion } from '../services/chatService';
 
 export function useChat() {
     const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -30,7 +30,7 @@ export function useChat() {
         setStatus('loading');
 
         try {
-            const response = await getMockAnswer(content);
+            const response = await askQuestion(content);
 
             const assistantMessage: ChatMessage = {
                 id: crypto.randomUUID(),
@@ -42,9 +42,7 @@ export function useChat() {
             };
 
             setMessages(previous => [...previous, assistantMessage]);
-
-            setStatus('idle');
-
+			
         } catch (error) {
 			setDraft(content);
 
@@ -62,6 +60,7 @@ export function useChat() {
 			setMessages(previous => [...previous, errorMessage]);
         } finally {
             waitingAnswer.current = false;
+			setStatus('idle');
         }
     }
 
