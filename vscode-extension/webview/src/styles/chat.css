@@ -161,6 +161,16 @@
     line-height: 1.6;
     white-space: pre-wrap;
 }
+.message-user {
+    align-self: flex-end;
+    max-width: 90%;
+    padding: 10px 13px;
+    border-radius: 12px;
+    background-color: var(--vscode-button-background, #0e639c);
+    color: var(--vscode-button-foreground, #fff);
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
 
 .message-assistant {
     min-width: 0;

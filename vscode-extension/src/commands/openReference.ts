@@ -83,12 +83,23 @@ export async function openReference( folder: vscode.WorkspaceFolder, reference: 
 
     const end = document.lineAt(lastLine).range.end;
 
-    const selection = new vscode.Selection(start, end);
+    const range = new vscode.Range(start, end);
 
-    editor.selection = selection;
+	editor.selection = new vscode.Selection(start, start);
 
-    editor.revealRange(
-        selection,
-        vscode.TextEditorRevealType.InCenter
-    );
+	const highlight = vscode.window.createTextEditorDecorationType({
+		isWholeLine: true,
+		backgroundColor: new vscode.ThemeColor(
+			'editor.wordHighlightBackground'
+		)
+	});
+
+	editor.setDecorations(highlight, [range]);
+	editor.revealRange(
+		range,
+		vscode.TextEditorRevealType.InCenter
+	);
+
+	// Quita el resaltado al cabo de un momento.
+	setTimeout(() => highlight.dispose(), 1500);
 }
