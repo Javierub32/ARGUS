@@ -382,3 +382,58 @@
     height: 18px;
     flex-shrink: 0;
 }
+
+.reference-list {
+    margin-top: 12px;
+    font-size: 12px;
+}
+
+.reference-list summary {
+    cursor: pointer;
+    color: var(--vscode-descriptionForeground);
+}
+
+.reference-list ul {
+    list-style: none;
+    padding: 0;
+    margin: 8px 0;
+}
+
+.reference-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 8px;
+    padding: 7px;
+    border-radius: 5px;
+    background: transparent;
+    text-align: left;
+    color: var(--vscode-foreground);
+}
+
+.reference-item:not(:disabled):hover {
+    background: var(--vscode-list-hoverBackground);
+}
+
+.reference-item:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+}
+
+.reference-path {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--vscode-textLink-foreground);
+}
+
+.reference-item:not(:disabled):hover .reference-path {
+    text-decoration: underline;
+}
+
+.reference-lines {
+    flex-shrink: 0;
+    color: var(--vscode-descriptionForeground);
+    font-size: 11px;
+}

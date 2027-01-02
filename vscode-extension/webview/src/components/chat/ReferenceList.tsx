@@ -1,5 +1,5 @@
 import { FileCode } from 'lucide-react';
-
+import { postMessage } from '../../services/vscode';
 import type { CodeReference } from '../../types/chat';
 
 interface ReferenceListProps {
@@ -12,6 +12,19 @@ export default function ReferenceList({ references }: ReferenceListProps) {
         return null;
     }
 
+	function openReference(reference: CodeReference) {
+        if (!reference.navigationId) {
+            return;
+        }
+
+        postMessage({
+            type: 'openReference',
+            payload: {
+                navigationId: reference.navigationId
+            }
+        });
+    }
+
     return (
         <details className="reference-list">
 
@@ -21,30 +34,35 @@ export default function ReferenceList({ references }: ReferenceListProps) {
 
             <ul>
                 {references.map(reference => (
-                    <li key={reference.referenceHitId} className="reference-item">
-                        <FileCode size={14} />
-
-                        <span className="reference-path" title={reference.relativePath}>
-                            {reference.relativePath}
-                        </span>
-
-                        {reference.startLine !== null && (
-                            <span className="reference-lines">
-
-                                L{reference.startLine}
-
-                                {reference.endLine !== null &&
-                                    reference.endLine !== reference.startLine &&
-                                    `-${reference.endLine}`
-                                }
-
+                    <li key={reference.referenceHitId}>
+                        <button
+                            type="button"
+                            className="reference-item"
+                            disabled={!reference.navigationId}
+                            onClick={() => openReference(reference)}
+                            title={reference.relativePath}
+                        >
+                            <FileCode size={14} />
+                            <span className="reference-path">
+                                {reference.relativePath}
                             </span>
-                        )}
 
+                            {reference.startLine !== null && (
+
+                                <span className="reference-lines">
+
+                                    L{reference.startLine + 1}
+
+                                    {reference.endLine !== null &&
+                                        reference.endLine >
+                                            reference.startLine + 1 &&
+                                        `-${reference.endLine}`
+                                    }
+                                </span>
+                            )}
+                        </button>
                     </li>
-
                 ))}
-
             </ul>
 
         </details>

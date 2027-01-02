@@ -14,6 +14,10 @@ export type WebviewMessage =
         payload: {
             question: string;
         };
+    }
+	| {
+        type: 'openReference';
+        payload: { navigationId: string };
     };
 
 export type ExtensionMessage =
@@ -32,6 +36,8 @@ export type ExtensionMessage =
         payload: {
             message: string;
         };
-    };
+    }
 
 export type AskQuestionMessage = Extract<WebviewMessage,{ type: 'askQuestion' }>;
+
+export type OpenReferenceMessage = Extract<WebviewMessage,{ type: 'openReference' }>;

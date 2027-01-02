@@ -1,15 +1,25 @@
 import * as vscode from 'vscode';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { ConnectionResult } from '../types/connection';
 import type {ArgusChatService } from '../services/ArgusChatService';
-import type { ExtensionMessage } from '../types/messages';
+import type { ExtensionMessage, OpenReferenceMessage } from '../types/messages';
 import { getWorkspaceFolder } from '../utils/getWorkspaceFolder';
 import { ArgusClientError } from '../services/ArgusClient';
 import { isAskQuestionMessage } from '../utils/messageValidators';
+import type { CodeReference } from '../types/chat';
+import { openReference } from '../commands/openReference';
+
+
+interface NavigationTarget {
+    folder: vscode.WorkspaceFolder;
+    reference: CodeReference;
+}
 
 export class ArgusViewProvider implements vscode.WebviewViewProvider {
 	private readonly extensionUri: vscode.Uri;
 	private readonly chatService: ArgusChatService;
+
+	private readonly references = new Map<string, NavigationTarget>();
 
 	public static readonly viewType = 'argus.chatView';
 
@@ -42,6 +52,7 @@ export class ArgusViewProvider implements vscode.WebviewViewProvider {
 
 		webviewView.onDidDispose(() => {
 			listener.dispose();
+			this.references.clear();
 			this.webview = undefined;
 		});
 
@@ -62,6 +73,8 @@ export class ArgusViewProvider implements vscode.WebviewViewProvider {
 
 		} else if (message.type === 'askQuestion') {
 			await this.handleQuestion(message);
+		} else if (message.type === 'openReference') {
+			await this.handleOpenReference(message as OpenReferenceMessage);
 		}
 	}
 
@@ -179,10 +192,22 @@ export class ArgusViewProvider implements vscode.WebviewViewProvider {
 
 			const response = await this.chatService.answer( folder.uri.fsPath, question);
 
+			if (target !== this.webview) {
+				return;
+			}
+
+			const references = this.registerReferences(
+				folder,
+				response.references
+			);
+
 			await this.sendMessage({
 				type: 'answerResult',
 				requestId,
-				payload: response
+				payload: {
+					...response,
+					references
+				}
 			}, target);
 
 		} catch (error) {
@@ -195,6 +220,34 @@ export class ArgusViewProvider implements vscode.WebviewViewProvider {
 			this.isAnswering = false;
 		}
 	}
+
+	private async handleOpenReference(message: OpenReferenceMessage): Promise<void> {
+		const target = this.references.get(
+			message.payload.navigationId
+		);
+
+		if (!target) {
+			vscode.window.showWarningMessage(
+				'ARGUS: La referencia ya no está disponible.'
+			);
+
+			return;
+		}
+
+		try {
+
+			await openReference(target.folder, target.reference);
+
+		} catch (error) {
+
+			console.error('ARGUS: Error al abrir la referencia.', error);
+
+			vscode.window.showErrorMessage(
+				'ARGUS: No se pudo abrir el archivo de la referencia.'
+			);
+		}
+	}
+
 	private getChatErrorMessage(error: unknown): string {
 
 		if (error instanceof ArgusClientError) {
@@ -223,6 +276,22 @@ export class ArgusViewProvider implements vscode.WebviewViewProvider {
 		if (target && target === this.webview) {
 			await target.postMessage(message);
 		}
+	}
+
+	private registerReferences( folder: vscode.WorkspaceFolder, references: CodeReference[]): CodeReference[] {
+		return references.map(reference => {
+			const navigationId = randomUUID();
+
+			this.references.set(navigationId, {
+				folder,
+				reference
+			});
+
+			return {
+				...reference,
+				navigationId
+			};
+		});
 	}
 
     private getHtml(webview: vscode.Webview): string {

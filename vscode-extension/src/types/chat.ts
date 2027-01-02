@@ -3,6 +3,7 @@ export interface CodeReference {
     relativePath: string;
     startLine: number | null;
     endLine: number | null;
+	navigationId?: string;
 }
 
 export interface ChatAnswer {
